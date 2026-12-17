@@ -1,0 +1,227 @@
+.nav-label {
+  display: block;
+  padding: 6px 12px 3px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.sidebar .nav-group + .nav-group {
+  border: 0;
+  margin-top: 3px;
+  padding: 0;
+}
+.collapsed .sidebar:not(.mobile-drawer) .nav-label {
+  display: none;
+}
+@media (min-width: 768px) and (max-height: 1000px) {
+  .sidebar nav a {
+    padding-block: 6px;
+    min-height: 35px;
+  }
+}
+.workday {
+  margin-bottom: var(--gap);
+  padding: var(--space-5);
+  display: grid;
+  gap: var(--space-3);
+  background: var(--surface);
+}
+.workday h2 {
+  font-size: 19px;
+}
+.workday h3,
+.workday p {
+  font-size: 14px;
+}
+.workday p,
+.workday small,
+.task-line small {
+  color: var(--muted);
+}
+.workday summary {
+  color: var(--primary);
+  cursor: pointer;
+  padding-block: 9px;
+  font-weight: 700;
+}
+.task-grid,
+.setup {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.setup {
+  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+}
+.task-grid button,
+.setup a,
+.task-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 13px;
+  min-height: 48px;
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  font-size: 14px;
+  text-align: left;
+  color: var(--text);
+  transition: background var(--transition-fast);
+}
+.task-grid button,
+.setup a {
+  background: var(--color-neutral);
+}
+.setup .current-step {
+  background: var(--cherry-fill);
+  color: white;
+}
+.task-grid button:disabled {
+  opacity: 1;
+  color: var(--muted);
+  cursor: default;
+}
+.task-grid button strong {
+  margin-left: auto;
+  font-size: 18px;
+  color: var(--primary);
+}
+.task-grid button:disabled strong {
+  color: inherit;
+}
+.task-line span {
+  flex: 1;
+}
+.task-line {
+  border-bottom: 1px solid var(--border);
+}
+.task-line small,
+.task-grid small {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+}
+.task-line:hover,
+.task-grid button:enabled:hover,
+.setup a:not(.current-step):hover {
+  background: var(--light);
+}
+.quick-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 8px 16px;
+}
+.quick-actions > a,
+.quick-actions > button {
+  background: var(--surface);
+  padding: 11px 15px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--primary);
+}
+.quick-actions > :hover {
+  background: var(--light);
+}
+.slot-add {
+  width: 100%;
+  height: 100%;
+  min-height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  color: var(--primary);
+  opacity: 0.68;
+}
+.slot-add:hover,
+.slot-add:focus-visible {
+  opacity: 1;
+  background: var(--light);
+}
+.dialog-content.discard-dialog {
+  z-index: 1601;
+  background: white;
+}
+.dialog-overlay.discard-overlay {
+  z-index: 1600;
+}
+.discard-dialog p {
+  margin-block: 12px;
+}
+.discard-dialog .form-actions {
+  flex-wrap: wrap;
+}
+.calendar-grid,
+.resource-page .table-wrap,
+.dialog-content:has(.form) {
+  background: var(--surface);
+}
+@media (min-width: 900px) {
+  .dialog-content:not(.compact-dialog):has(.record-tabs, .form, .session-summary) {
+    left: auto;
+    right: 14px;
+    top: 14px;
+    bottom: 14px;
+    transform: none;
+    height: calc(100dvh - 28px);
+    max-height: none;
+    width: min(760px, 84vw);
+    animation: drawer-in 180ms ease-out;
+  }
+}
+@keyframes drawer-in {
+  from {
+    opacity: 0.6;
+    transform: translateX(12px);
+  }
+}
+@media (max-width: 1100px) {
+  .task-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .workday {
+    padding: 14px;
+  }
+  .task-grid {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .task-grid button {
+    min-height: 44px;
+    padding: 8px 10px;
+  }
+  .task-line {
+    padding: 10px 3px;
+  }
+  .setup {
+    grid-template-columns: 1fr;
+  }
+  .quick-actions > * {
+    flex-grow: 1;
+    text-align: center;
+  }
+  .session-summary > div {
+    flex-wrap: wrap;
+  }
+  .page-heading > .field {
+    width: 100%;
+  }
+}
+:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

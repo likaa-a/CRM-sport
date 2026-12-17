@@ -38,9 +38,13 @@ def check_conflict(db,user,values,exclude=None):
         tenant_ref(db,user,model,values[key])
     q=select(m.TrainingSession).where(m.TrainingSession.organization_id==user.organization_id,m.TrainingSession.status!='cancelled',m.TrainingSession.starts_at<values['ends_at'],m.TrainingSession.ends_at>values['starts_at'],or_(m.TrainingSession.group_id==values['group_id'],m.TrainingSession.coach_id==values['coach_id'],m.TrainingSession.hall_id==values['hall_id']))
     if exclude:
-        q=q.where(m.TrainingSession.id!=exclude)
-    if db.scalar(q):
-        raise HTTPException(409,'В это время тренер, зал или группа уже заняты')
+        q=q.where(m.TrainingSession.id.not_in(exclude))
+    conflict=db.scalar(q)
+    if conflict:
+        occupied=[label for key,label in [('coach_id','тренер'),('hall_id','зал'),('group_id','группа')]
+                  if getattr(conflict,key)==values[key]]
+        when=values['starts_at'].strftime('%d.%m.%Y %H:%M')
+        raise HTTPException(409,f"{when} · Время занято ({', '.join(occupied)}). Выберите другое время или измените назначение")
 
 
 def schedule(db,user,data):
@@ -73,3 +77,66 @@ def notify_group(db,user,group_id,title,body):
         recipients.add(coach.user_id)
     for uid in recipients:
         db.add(m.Notification(organization_id=user.organization_id,user_id=uid,title=title,body=body))
+
+
+def reschedule(db,user,id,data,scope):
+    anchor=get(db,user,m.TrainingSession,id)
+    if anchor.status=='cancelled':
+        raise HTTPException(409,'Отменённое занятие нельзя переносить')
+    series=None
+    rows=[anchor]
+    if scope!='one':
+        if not anchor.recurring_id:
+            raise HTTPException(422,'Тренировка не входит в серию')
+        series=tenant_ref(db,user,m.RecurringSchedule,anchor.recurring_id)
+        q=select(m.TrainingSession).where(m.TrainingSession.organization_id==user.organization_id,
+            m.TrainingSession.recurring_id==series.id,m.TrainingSession.status!='cancelled')
+        if scope=='future':
+            q=q.where(m.TrainingSession.starts_at>=anchor.starts_at)
+        rows=list(db.scalars(q.order_by(m.TrainingSession.starts_at)))
+    ids=[r.id for r in rows]
+    if db.scalar(select(m.Attendance.id).where(m.Attendance.session_id.in_(ids))):
+        raise HTTPException(409,'Есть занятия с отметками посещаемости. Выберите только ещё не отмеченные занятия')
+    zone=ZoneInfo(db.get(m.Organization,user.organization_id).timezone)
+    start,end=data.starts_at.astimezone(zone),data.ends_at.astimezone(zone)
+    shift=start-anchor.starts_at.astimezone(zone)
+    duration=end-start
+    changes=[]
+    for row in rows:
+        target=row.starts_at.astimezone(zone)+shift
+        values=dict(starts_at=target,ends_at=target+duration)
+        for key in ('group_id','coach_id','hall_id','note'):
+            new=getattr(data,key)
+            values[key]=new if row is anchor or new!=getattr(anchor,key) else getattr(row,key)
+        check_conflict(db,user,values,ids)
+        changes.append((row,values))
+    for (_,left),(_,right) in zip(changes,changes[1:]):
+        if left['ends_at']>right['starts_at']:
+            raise HTTPException(409,'После переноса занятия серии пересекаются')
+    if series:
+        if scope=='future':
+            last=db.scalar(select(func.max(m.TrainingSession.starts_at)).where(
+                m.TrainingSession.recurring_id==series.id,m.TrainingSession.starts_at<anchor.starts_at))
+            if last:
+                series.until_date=last.astimezone(zone).date()
+                series=m.RecurringSchedule(organization_id=user.organization_id)
+                db.add(series)
+        series.group_id=data.group_id
+        series.weekday=start.weekday()
+        series.local_time=start.strftime('%H:%M')
+        series.duration_minutes=int(duration.total_seconds()/60)
+        series.until_date=changes[-1][1]['starts_at'].date()
+        db.flush()
+    groups=set()
+    for row,values in changes:
+        groups.update([row.group_id,values['group_id']])
+        previous={k:str(getattr(row,k)) for k in values}
+        for key,value in values.items():
+            setattr(row,key,value)
+        if series:
+            row.recurring_id=series.id
+        audit(db,user,'reschedule','schedule',row.id,{'scope':scope,'previous':previous,
+              'new':{k:str(v) for k,v in values.items()}})
+    for gid in groups:
+        notify_group(db,user,gid,'Расписание изменено','Проверьте дату, время и тренера в расписании.')
+    return anchor

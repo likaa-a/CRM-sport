@@ -1,7 +1,7 @@
 import { test,expect,type Page } from '@playwright/test';
 import { readFileSync,mkdirSync } from 'node:fs';
-const credentials=JSON.parse(readFileSync('../.local/e2e-access.json','utf8'));
-const demo=JSON.parse(readFileSync('../.local/demo-access.json','utf8'));
+const credentials=JSON.parse(readFileSync(process.env.CRM_E2E_FILE || '../.local/e2e-access.json','utf8'));
+const demo=JSON.parse(readFileSync(process.env.CRM_DEMO_FILE || '../.local/demo-access.json','utf8'));
 const isoDate=(d:Date)=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 async function login(page:Page,role='ADMIN',data=credentials){await page.goto('/login');await page.getByLabel('Электронная почта').fill(data[role].email);await page.getByLabel('Пароль',{exact:true}).fill(data[role].password);await page.getByRole('button',{name:'Войти',exact:true}).click();await expect(page.getByRole('heading',{name:/Добрый день/})).toBeVisible();}
 async function submit(page:Page){await page.getByRole('dialog').getByRole('button',{name:'Сохранить',exact:true}).click();await expect(page.getByRole('dialog')).toBeHidden();}

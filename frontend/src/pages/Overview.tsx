@@ -1,3 +1,4 @@
+import { Workday } from '../shared/Workday';
 import { Trend, Occupancy, MonthPicker, Segments, periods } from '../shared/Insights';
 import { Trophy, Dumbbell, ArrowUp, ArrowDown } from 'lucide-react';
 import { localDate } from '../shared/config';
@@ -103,7 +104,7 @@ export function Overview({
   const stats = finance
     ? [
         revenue,
-        { label: 'Задолженность', value: money(data?.debt), icon: Tickets, to: '/subscriptions' },
+        { label: 'Задолженность', value: money(data?.debt), icon: Tickets, to: '/subscriptions?debt=1' },
         {
           label: 'Продано абонементов',
           value: data?.sold_subscriptions,
@@ -173,6 +174,7 @@ export function Overview({
           <AddMenu user={user} />
         </div>
       </div>
+      <Workday role={user.role} />
       <QueryState query={query}>
         {data && (
           <>
@@ -212,7 +214,7 @@ export function Overview({
               <Occupancy rows={data.occupancy} />
             </div>
             <div className="day-board">
-              {!finance && (
+              {admin && (
                 <section className="panel agenda">
                   <div className="panel-heading">
                     <h2>Ближайшие тренировки</h2>

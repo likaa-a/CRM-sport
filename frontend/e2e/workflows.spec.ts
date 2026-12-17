@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
-const access = JSON.parse(readFileSync('../.local/e2e-access.json', 'utf8'));
+const access = JSON.parse(readFileSync(process.env.CRM_E2E_FILE || '../.local/e2e-access.json', 'utf8'));
 
 async function login(page: Page, role: string) {
   await page.goto('/login');
@@ -58,7 +58,7 @@ test('Из заявки в карточку, группу и частичную 
   await click('Зачислить ученика');
   await dialog.getByLabel('Дата рождения ребёнка').fill('2017-02-15');
   await click('Зачислить');
-  await expect(page).toHaveURL(/students$/);
+  await expect(page).toHaveURL(/students[?]record=/);
   await expect(dialog.getByRole('heading', { name })).toBeVisible();
   await click('Группы');
   await click('Записать в группу');
@@ -99,11 +99,12 @@ test('Обращение о записи из кабинета родителя'
   const group = await create(page, 'groups', { name: 'Спорт ' + suffix, capacity: 10 });
   await page.context().clearCookies();
   await login(page, 'PARENT');
+  await page.getByLabel('Выбрать ребёнка').selectOption(child.id);
   await page.getByRole('button', { name: 'Записаться в новую группу' }).click();
   const dialog = page.getByRole('dialog');
-  const children = dialog.getByLabel('Ребёнок', { exact: true });
+  await expect(dialog).toContainText(child.name);
   await dialog.getByLabel('Группа', { exact: true }).selectOption(group.id);
-  if (await children.count()) await children.selectOption(child.id);
+
   await dialog.getByRole('button', { name: 'Отправить' }).click();
   await expect(dialog).toBeHidden();
   await page.goto('/appeals');
@@ -141,6 +142,9 @@ test('В журнале массовая отметка сохраняет ис�
     .filter({ hasText: 'Первый ' + suffix })
     .getByText('Отсутствовал');
   await absent.click();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Продолжить работу' }).click();
+  await expect(absent).toHaveAttribute('aria-pressed', 'true');
   await dialog.getByText('Остальные присутствовали').click();
   await expect(dialog.getByText('Отмечено 2 из 2')).toBeVisible();
   await expect(absent).toHaveAttribute('aria-pressed', 'true');
@@ -149,4 +153,117 @@ test('В журнале массовая отметка сохраняет ис�
   await page.keyboard.press('Escape');
   await lesson.click();
   await expect(absent).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('Повтор после потери ответа сервера не удваивает запись в кассе', async ({ page }) => {
+  await login(page, 'ADMIN');
+  const student = await create(page, 'students', { name: 'Оплата ' + Date.now(), birth_date: '2016-02-02' });
+  await page.context().clearCookies();
+  await login(page, 'ACCOUNTANT');
+  await page.goto('/payments');
+  await page.getByRole('button', { name: 'Добавить оплату' }).click();
+  await page.getByLabel('Ученик', { exact: true }).selectOption(student.id);
+  await page.getByLabel('Сумма, ₽').fill('105');
+  const keys: string[] = [];
+  await page.route('**/api/v1/payments', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    keys.push(route.request().postDataJSON().idempotency_key);
+    const response = await route.fetch();
+    expect(response.status()).toBe(201);
+    if (keys.length === 1) await route.abort('failed');
+    else await route.fulfill({ response });
+  });
+  const save = page.getByRole('dialog').getByRole('button', { name: 'Сохранить' });
+  const before = (await (await page.request.get('/api/v1/payments')).json()).total;
+  await save.click();
+  await expect(page.getByText(/Связь прервалась/).first()).toBeVisible();
+  await save.click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  expect(keys).toHaveLength(2);
+  expect(keys[0]).toBeTruthy();
+  expect(keys[1]).toEqual(keys[0]);
+  expect((await (await page.request.get('/api/v1/payments')).json()).total).toBe(before + 1);
+});
+
+test('Прямая ссылка, подтверждение закрытия формы и возврат к списку', async ({ page }) => {
+  await login(page, 'ADMIN');
+  const name = 'Карточка ' + Date.now();
+  const student = await create(page, 'students', { name, birth_date: '2016-05-07' });
+  await page.goto('/students');
+  await page.getByRole('button', { name, exact: true }).click();
+  await expect(page).toHaveURL(new RegExp('record=' + student.id));
+  await page.reload();
+  await expect(page.getByRole('dialog')).toContainText(name);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Добавить ученика', exact: true }).click();
+  await page.getByLabel('ФИО').fill('Черновик');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Продолжить работу' }).click();
+  await expect(page.getByLabel('ФИО')).toHaveValue('Черновик');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Выйти без сохранения' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+});
+
+test('Совпадение родителя требует явного выбора и не создаёт дубликат', async ({ page }) => {
+  await login(page, 'ADMIN');
+  const suffix = Date.now().toString().slice(-7);
+  const parent = await create(page, 'parents', { name: 'Родитель ' + suffix, phone: '+7999' + suffix });
+  const item = await create(page, 'public/' + access.slug + '/applications', {
+    parent_name: 'Родитель',
+    phone: '8 999 ' + suffix,
+    child_name: 'Пример ' + suffix,
+    child_age: 8,
+    consent: true,
+  });
+  await page.goto('/applications?record=' + item.id);
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Зачислить ученика' }).click();
+  await dialog.getByLabel('Родитель', { exact: true }).selectOption(parent.id);
+  await dialog.getByLabel('Дата рождения ребёнка').fill('2018-12-01');
+  await dialog.getByRole('button', { name: 'Зачислить', exact: true }).click();
+  await expect(page).toHaveURL(/students[?]record=/);
+  await expect(dialog.getByRole('heading', { name: 'Пример ' + suffix })).toBeVisible();
+  const child = new URL(page.url()).searchParams.get('record');
+  const links = await (await page.request.get('/api/v1/parent-links?student_id=' + child)).json();
+  expect(links.items.map((x: { parent_id: string }) => x.parent_id)).toEqual([parent.id]);
+});
+
+
+test('Свободная ячейка, серия и мобильный журнал тренера', async ({ page }) => {
+  await login(page, 'ADMIN');
+  const suffix = Date.now().toString().slice(-6);
+  const coaches = (await (await page.request.get('/api/v1/coaches')).json()).items;
+  const coach = coaches.find((x: any) => x.user_id === access.COACH.id) ||
+    await create(page, 'coaches', {name:'Тренер '+suffix, user_id:access.COACH.id});
+  const hall = await create(page, 'halls', { name: 'Зал ' + suffix });
+  const params = {coach_id:coach.id, hall_id:hall.id};
+  const group = await create(page, 'groups', {name:'Спортсмены '+suffix, ...params});
+  const student = await create(page, 'students', {name:'Участник '+suffix,birth_date:'2016-06-04'});
+  await create(page, 'groups/'+group.id+'/enroll', {student_id:student.id});
+  const starts = new Date(Date.now()-3*3600000);
+  const lessons = await create(page, 'schedule', {
+    ...params, group_id:group.id, starts_at:starts.toISOString(),
+    ends_at:new Date(starts.getTime()+1800000).toISOString(),repeat_weeks:3,
+  });
+  await page.goto('/schedule');
+  await page.locator('.slot-add').first().click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('Начало занятия',{exact:true})).not.toHaveValue('');
+  await page.keyboard.press('Escape');
+  await page.goto('/schedule?record='+lessons[1].id);
+  await dialog.getByRole('button',{name:'Перенести'}).click();
+  await dialog.getByLabel('Применить изменения').selectOption('future');
+  await dialog.getByLabel('Примечание').fill('Проверка серии');
+  await dialog.getByRole('button',{name:'Подтвердить перенос'}).click();
+  await expect(dialog).toBeHidden();
+  expect((await (await page.request.get('/api/v1/schedule/'+lessons[2].id)).json()).note).toBe('Проверка серии');
+  await page.context().clearCookies();
+  await page.setViewportSize({width:360,height:810});
+  await login(page,'COACH');
+  await page.locator('.workday details').getByRole('link',{name:new RegExp(group.name)}).click();
+  await dialog.getByRole('button',{name:'Все присутствовали'}).click();
+  await dialog.getByText('Сохранить посещаемость').click();
+  await expect(page.getByText('Посещаемость сохранена')).toBeVisible();
+  expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBeTruthy();
 });

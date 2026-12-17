@@ -1,9 +1,11 @@
+import { Drafts } from './shared/Drafts';
 import { configureTimezone } from './shared/time';
 import * as Dialog from '@radix-ui/react-dialog';
 import { WorkspaceSearch } from './shared/WorkspaceSearch';
 import { useEffect, useState } from 'react';
 import {
-  BrowserRouter,
+  createBrowserRouter,
+  RouterProvider,
   Routes,
   Route,
   NavLink,
@@ -124,7 +126,15 @@ function Workspace() {
     .join('');
   const nav = navigation
     .filter((n) => n.roles.includes(user.role))
-    .map((n) => ({ ...n, label: user.role === 'PARENT' && n.path === '/students' ? 'Мои дети' : n.label }));
+    .map((n) => ({
+      ...n,
+      label:
+        user.role === 'PARENT' && n.path === '/students'
+          ? 'Мои дети'
+          : user.role === 'PARENT' && n.path === '/payments'
+            ? 'Оплата'
+            : n.label,
+    }));
   const modulePath = location.pathname.split('/')[1];
   const parentPaths: Record<string, string> = {
     parents: '/students',
@@ -137,8 +147,9 @@ function Workspace() {
     nav.some((n) => n.path === (parentPaths[modulePath] || location.pathname)) ||
     ['profile', 'notifications'].includes(modulePath);
   const sections = [
-    ['/', '/schedule', '/attendance', '/applications'],
-    ['/students', '/groups', '/coaches', '/subscriptions', '/payments', '/analytics'],
+    ['/', '/applications'],
+    ['/schedule', '/attendance', '/students', '/groups', '/coaches'],
+    ['/subscriptions', '/payments', '/analytics'],
     ['/competitions', '/achievements', '/news', '/appeals'],
     ['/users', '/settings'],
   ];
@@ -188,6 +199,9 @@ function Workspace() {
           return (
             items.length > 0 && (
               <div className="nav-group" key={i}>
+                <strong className="nav-label">
+                  {['Рабочий стол', 'Учебный процесс', 'Финансы', 'Спортивная жизнь', 'Управление'][i]}
+                </strong>
                 {items.map(({ path, label, icon: Icon }) => (
                   <NavLink
                     end
@@ -397,9 +411,9 @@ function Workspace() {
             );
           })}
           <Dialog.Root open={mobile} onOpenChange={setMobile}>
-            <Dialog.Trigger aria-label="Открыть меню">
+            <Dialog.Trigger aria-label={user.role === 'PARENT' ? 'Ещё разделы' : 'Открыть меню'}>
               <Menu size={21} />
-              Меню
+              {user.role === 'PARENT' ? 'Ещё' : 'Меню'}
             </Dialog.Trigger>
             <Dialog.Portal>
               <Dialog.Overlay className="mobile-backdrop" />
@@ -453,10 +467,12 @@ function RelatedNavigation({ resource, user }: { resource: string; user: User })
 const client = new QueryClient({
   defaultOptions: { queries: { staleTime: 30000, retry: 1, refetchOnWindowFocus: false } },
 });
-export default function App() {
-  return (
-    <QueryClientProvider client={client}>
-      <BrowserRouter>
+const router = createBrowserRouter([
+  {
+    path: '*',
+    element: (
+      <>
+        <Drafts />
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/demo" element={<LoginPage />} />
@@ -466,7 +482,14 @@ export default function App() {
           <Route path="/school/:slug" element={<PublicSchool />} />
           <Route path="/*" element={<Workspace />} />
         </Routes>
-      </BrowserRouter>
+      </>
+    ),
+  },
+]);
+export default function App() {
+  return (
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
       <Toaster position="top-right" richColors closeButton />
     </QueryClientProvider>
   );

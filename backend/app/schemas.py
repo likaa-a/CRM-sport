@@ -74,6 +74,7 @@ class PaymentInput(Input):
     idempotency_key: str = Field(min_length=8, max_length=100)
 
 class RefundInput(Input):
+    idempotency_key: str | None = Field(default=None, min_length=8, max_length=100)
     amount: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
     reason: str = Field(min_length=3, max_length=1000)
 
@@ -90,6 +91,8 @@ class PublicApplication(Input):
     website: str = Field(default='', max_length=100)
 
 class ConvertApplication(Input):
+    parent_id: str | None = None
+    create_new_parent: bool = False
     birth_date: date
 
 class ApplicationUpdate(Input):

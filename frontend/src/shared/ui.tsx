@@ -1,3 +1,4 @@
+import { guard } from './Drafts';
 import { DateInput, calendarValue } from './DateInput';
 import { toast } from 'sonner';
 import { zonedLocal, zonedToUtc, organizationTime } from './time';
@@ -8,7 +9,7 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useLookup } from './api';
-import { labels, statuses, day, money, type Row, type FieldDef } from './config';
+import { localDate, labels, statuses, day, money, type Row, type FieldDef } from './config';
 
 export function Button({
   children,
@@ -106,7 +107,7 @@ export function Modal({
             <h3>{title}</h3>
             {description && <p>{description}</p>}
           </div>
-          <Button variant="ghost" onClick={onClose}>
+          <Button variant="ghost" onClick={() => guard(onClose)}>
             <ChevronLeft size={16} />
             Назад
           </Button>
@@ -115,7 +116,7 @@ export function Modal({
       </section>
     ) : null;
   return (
-    <Dialog.Root open={open} onOpenChange={(v) => !v && onClose()}>
+    <Dialog.Root open={open} onOpenChange={(v) => !v && guard(onClose)}>
       <Dialog.Portal>
         <Dialog.Overlay className="dialog-overlay" />
         <Dialog.Content className={compact ? 'dialog-content compact-dialog' : 'dialog-content'}>
@@ -226,7 +227,11 @@ export function Form({
     else {
       let v = z.string();
       if (f.required) v = v.min(1, 'Заполните это поле');
-      if (f.type === 'date' || f.type === 'datetime-local')
+      if (f.key === 'birth_date')
+        shape[f.key] = v
+          .refine((x) => !!calendarValue(x, false), 'Проверьте дату и время')
+          .refine((x) => x <= localDate(), 'Укажите дату рождения не позднее сегодняшней');
+      else if (f.type === 'date' || f.type === 'datetime-local')
         shape[f.key] = v.refine(
           (x) => (!x && !f.required) || !!calendarValue(x, f.type === 'datetime-local'),
           'Проверьте дату и время',
@@ -257,7 +262,7 @@ export function Form({
     handleSubmit,
     watch,
     setValue,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm({ resolver: zodResolver(z.object(shape)), defaultValues: defaults });
   const studentId = watch('student_id');
   useEffect(() => {
@@ -324,8 +329,8 @@ export function Form({
           value={String(watch(f.key) || '')}
           withTime={f.type === 'datetime-local'}
           invalid={!!errors[f.key]}
-          onValueChange={(v) => setValue(f.key, v, { shouldValidate: true })}
-          onInvalidChange={(v) => setValue(f.key, v, { shouldValidate: true })}
+          onValueChange={(v) => setValue(f.key, v, { shouldValidate: true, shouldDirty: true })}
+          onInvalidChange={(v) => setValue(f.key, v, { shouldValidate: true, shouldDirty: true })}
         />
       ) : (
         <input
@@ -366,7 +371,7 @@ export function Form({
       ].includes(f.key),
   );
   return (
-    <form onSubmit={handleSubmit(submit)} noValidate className="form">
+    <form data-unsaved={isDirty && !loading} onSubmit={handleSubmit(submit)} noValidate className="form">
       <div className="form-grid">{fields.filter((f) => !secondary.includes(f)).map(renderField)}</div>
       {secondary.length > 0 && (
         <details className="optional-fields" open={secondary.some((f) => errors[f.key]) || undefined}>
@@ -380,7 +385,7 @@ export function Form({
       )}
       <div className="form-actions">
         {onCancel && (
-          <Button variant="secondary" type="button" onClick={onCancel}>
+          <Button variant="secondary" type="button" onClick={() => guard(onCancel)}>
             Отмена
           </Button>
         )}

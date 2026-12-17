@@ -4,7 +4,10 @@ import { ApplicationDialog } from './ApplicationDialog';
 import * as Dropdown from '@radix-ui/react-dropdown-menu';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { StudentList } from '../shared/StudentList';
-import { useEffect } from 'react';
+import { useRecord } from '../shared/useRecord';
+import { guard } from '../shared/Drafts';
+import { queryString } from '../shared/api';
+import { useRef, useEffect } from 'react';
 import { SlidersHorizontal, Ellipsis, ChevronRight } from 'lucide-react';
 import { DateInput } from '../shared/DateInput';
 import { zonedToUtc } from '../shared/time';
@@ -25,7 +28,7 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { api, save, useList } from '../shared/api';
+import { allPages, save, useList } from '../shared/api';
 import {
   modules,
   statuses,
@@ -44,15 +47,7 @@ export function useRelations(fields: FieldDef[]) {
   const results = useQueries({
     queries: refs.map((f) => ({
       queryKey: ['lookup', f.resource],
-      queryFn: async () => {
-        const all: Row[] = [];
-        let page = 1;
-        for (;;) {
-          const result = await api(`/${f.resource}?page_size=200&page=${page++}`);
-          all.push(...result.items);
-          if (all.length >= result.total) return all;
-        }
-      },
+      queryFn: async ({ signal }) => (await allPages(f.resource!, {}, signal)).items,
     })),
   });
   return Object.fromEntries(refs.map((f, i) => [f.key, results[i].data || []])) as Record<string, Row[]>;
@@ -87,7 +82,11 @@ export function ResourcePage({
   const [groupFilter, setGroupFilter] = useState('');
   const [coachFilter, setCoachFilter] = useState('');
   const [editor, setEditor] = useState<Row | null | undefined>(undefined);
-  const [detail, setDetail] = useState<Row | null>(null);
+  const [detail, setDetail] = useRecord(resource, embedded);
+  const operation = useRef<string | null>(null);
+  const debtOnly =
+    resource === 'subscriptions' && !embedded && new URLSearchParams(location.search).get('debt') === '1';
+
   const [action, setAction] = useState<{
     title: string;
     path: string;
@@ -98,7 +97,15 @@ export function ResourcePage({
     submitText?: string;
     description?: string;
   } | null>(null);
-  const query = useList(resource, {
+  useEffect(() => {
+    if (editor === undefined && !action) operation.current = null;
+  }, [editor, action]);
+  const params = {
+    student_id:
+      !embedded && user.role === 'PARENT' && ['payments', 'subscriptions'].includes(resource)
+        ? new URLSearchParams(location.search).get('student_id') || ''
+        : '',
+    debt: debtOnly ? '1' : '',
     q: search,
     page,
     status,
@@ -112,7 +119,8 @@ export function ResourcePage({
     ...(groupFilter ? { group_id: groupFilter } : {}),
     ...(coachFilter ? { coach_id: coachFilter } : {}),
     ...filters,
-  });
+  };
+  const query = useList(resource, params);
   const refFields = config.fields.filter(
     (f) =>
       !f.resource ||
@@ -132,25 +140,24 @@ export function ResourcePage({
   const canWrite =
     user.role === 'ADMIN' ||
     (user.role === 'ACCOUNTANT' && ['payments', 'subscriptions'].includes(resource)) ||
+    (user.role === 'COACH' && resource === 'achievements') ||
     (user.role === 'PARENT' && ['appeals', 'participants'].includes(resource));
   const creatable =
     canWrite && (!config.readOnly || ['payments', 'subscriptions', 'users'].includes(resource));
   useEffect(() => {
     if (embedded || !location.state) return;
     const { openId, create, status } = location.state;
-    navigate(location.pathname, { replace: true, state: null });
+    const target = new URLSearchParams(location.search);
+    if (openId) target.set('record', openId);
+    navigate({ pathname: location.pathname, search: target.toString() }, { replace: true, state: null });
     if (status) setStatus(status);
     if (create && creatable) setEditor(null);
-    if (openId)
-      api('/' + resource + '/' + openId)
-        .then(setDetail)
-        .catch((e) => toast.error(e.message));
   }, [location.key]);
   const mutation = useMutation({
     mutationFn: ({ path, data, method = 'POST' }: { path: string; data: Row; method?: string }) =>
       save(path, data, method),
-    onSuccess: () => {
-      cache.invalidateQueries();
+    onSuccess: async () => {
+      await cache.invalidateQueries();
       setEditor(undefined);
       setAction(null);
       setDetail(null);
@@ -160,7 +167,7 @@ export function ResourcePage({
   });
   const submit = (data: Row) => {
     if (contextRow && filters.student_id) data.student_id = filters.student_id;
-    if (resource === 'payments') data.idempotency_key = crypto.randomUUID();
+    if (resource === 'payments') data.idempotency_key = operation.current ??= crypto.randomUUID();
     if (resource === 'appeals' && !editor?.id) data.user_id = user.id;
     mutation.mutate({
       path: `/${resource}${editor?.id ? '/' + editor.id : ''}`,
@@ -242,6 +249,7 @@ export function ResourcePage({
   };
   const submitAction = (data: Row) => {
     if (!action) return;
+    if (action.path.endsWith('/refund')) data.idempotency_key = operation.current ??= crypto.randomUUID();
     if (action.path === '/groups/enroll') {
       mutation.mutate({
         path: '/groups/' + data.group_id + '/enroll',
@@ -427,8 +435,7 @@ export function ResourcePage({
   const hasFilter =
     !contextRow &&
     (!!statusOptions || config.columns.includes('name') || ['payments', 'refunds'].includes(resource));
-  const canSearch =
-    (!contextRow || !!filters.group_id) && !['refunds', 'audit', 'freezes'].includes(resource);
+  const canSearch = (!contextRow || !!filters.group_id) && !['audit', 'freezes'].includes(resource);
   const reset = () => {
     setSearch('');
     setStatus('');
@@ -460,7 +467,7 @@ export function ResourcePage({
         news: 'Заголовок новости',
       } as Row
     )[resource] || 'Поиск';
-  const canEdit = user.role === 'ADMIN' && !config.readOnly;
+  const canEdit = user.role === 'ADMIN' && !config.readOnly && resource !== 'appeals';
   const menu = (row: Row) => (
     <Dropdown.Root modal={false}>
       <Dropdown.Trigger
@@ -525,7 +532,9 @@ export function ResourcePage({
     (canWrite && ['payments', 'users', 'memberships'].includes(resource));
   const inline = !!contextRow;
   const inStep = inline && (editor !== undefined || !!action || !!detail);
-  const columns = config.columns.filter((k) => !(inline && k in filters));
+  const columns = config.columns.filter(
+    (k) => !(inline && k in filters) && !(user.role === 'COACH' && k === 'price'),
+  );
   const student =
     resource === 'students' && detail ? query.data?.items.find((r) => r.id === detail.id) || detail : null;
   const canJoin =
@@ -542,6 +551,25 @@ export function ResourcePage({
               {displayTitle} {query.data && <span className="record-count">{query.data.total}</span>}
             </h1>
             {related}
+            {params.student_id && !embedded && (
+              <Link className="text-link" to={'/' + resource}>
+                Все дети
+              </Link>
+            )}
+            {resource === 'payments' && user.role === 'PARENT' && (
+              <Link className="text-link" to="/appeals" state={{ create: true }}>
+                Уточнить оплату в школе
+              </Link>
+            )}
+            {resource === 'subscriptions' && ['ADMIN', 'ACCOUNTANT'].includes(user.role) && (
+              <Link
+                className="text-link"
+                to={debtOnly ? '/subscriptions' : '/subscriptions?debt=1'}
+                onClick={() => setPage(1)}
+              >
+                {debtOnly ? 'Все абонементы' : 'Только с долгом'}
+              </Link>
+            )}
           </div>
           <div className="heading-actions">
             {creatable && (
@@ -609,8 +637,8 @@ export function ResourcePage({
                     <a
                       className="button ghost export"
                       aria-label="Экспорт CSV"
-                      title="Скачать все записи в CSV"
-                      href={`/api/v1/exports/${resource}`}
+                      title="Скачать отфильтрованные записи в CSV"
+                      href={`/api/v1/exports/${resource}?${queryString({ ...params, page: undefined })}`}
                     >
                       <Download size={17} />
                       <span>Экспорт</span>
@@ -695,7 +723,7 @@ export function ResourcePage({
                         }}
                       />
                     </label>
-                    {resource === 'payments' && (
+                    {['payments', 'refunds'].includes(resource) && (
                       <select
                         aria-label="Способ оплаты"
                         value={method}
@@ -904,6 +932,36 @@ export function ResourcePage({
             }}
           />
         )}
+        {detail && resource === 'appeals' && user.role === 'ADMIN' && (
+          <div className="quick-actions">
+            {detail.student_id && <Link to={'/students?record=' + detail.student_id}>Карточка ребёнка</Link>}
+            {detail.group_id && <Link to={'/groups?record=' + detail.group_id}>Открыть группу</Link>}
+            <Button
+              onClick={() =>
+                perform(
+                  'Ответить на обращение',
+                  '/appeals/' + detail.id,
+                  [
+                    {
+                      key: 'status',
+                      label: 'Статус',
+                      options: [
+                        ['processing', 'В работе'],
+                        ['closed', 'Рассмотрено'],
+                        ['rejected', 'Отказ'],
+                      ],
+                    },
+                    { key: 'result', label: 'Ответ родителю', type: 'textarea', required: true },
+                  ],
+                  { status: 'processing', result: detail.result },
+                  'PATCH',
+                )
+              }
+            >
+              Ответить родителю
+            </Button>
+          </div>
+        )}
         {detail && canWrite && ['subscriptions', 'payments'].includes(resource) && (
           <div className="detail-actions">{extraActions(detail)}</div>
         )}
@@ -966,7 +1024,7 @@ function RecordDetail({
               key={key}
               aria-pressed={tab === key}
               className={tab === key ? 'selected' : ''}
-              onClick={() => setTab(key)}
+              onClick={() => guard(() => setTab(key))}
             >
               {label}
             </button>
@@ -976,7 +1034,10 @@ function RecordDetail({
               aria-label="Ещё разделы"
               className="more-tabs"
               value={more.some(([k]) => k === tab) ? tab : ''}
-              onChange={(e) => setTab(e.target.value)}
+              onChange={(e) => {
+                const key = e.target.value;
+                guard(() => setTab(key));
+              }}
             >
               <option disabled value="">
                 Ещё
@@ -992,7 +1053,10 @@ function RecordDetail({
             aria-label="Раздел карточки"
             className="mobile-tabs"
             value={tab}
-            onChange={(e) => setTab(e.target.value)}
+            onChange={(e) => {
+              const key = e.target.value;
+              guard(() => setTab(key));
+            }}
           >
             {tabs.map(([key, label]) => (
               <option key={key} value={key}>
@@ -1004,6 +1068,25 @@ function RecordDetail({
       )}
       {tab === 'general' ? (
         <>
+          {resource === 'students' && user.role !== 'PARENT' && (
+            <div className="quick-actions">
+              {user.role === 'ADMIN' && (
+                <Button variant="secondary" onClick={() => setTab('memberships')}>
+                  Группы ученика
+                </Button>
+              )}
+              {['ADMIN', 'ACCOUNTANT'].includes(user.role) && (
+                <Button variant="secondary" onClick={() => setTab('subscriptions')}>
+                  Оформить или оплатить
+                </Button>
+              )}
+              {user.role === 'COACH' && (
+                <Button variant="secondary" onClick={() => setTab('achievements')}>
+                  Достижения ученика
+                </Button>
+              )}
+            </div>
+          )}
           {resource === 'students' && <StudentHighlights row={row} role={user.role} />}
           {resource === 'coaches' && (
             <Link className="text-link coach-sessions" to="/schedule" state={{ coach: row.id }}>
