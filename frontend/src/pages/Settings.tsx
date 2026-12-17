@@ -1,3 +1,5 @@
+import { guard } from '../shared/Drafts';
+import { useLocation } from 'react-router-dom';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -9,7 +11,9 @@ import { Form, QueryState, Button, Empty, Modal, Badge } from '../shared/ui';
 import { ResourcePage } from './ResourcePage';
 
 export function SettingsPage({ user }: { user: User }) {
-  const [tab, setTab] = useState('school');
+  const [tab, setTab] = useState(
+    new URLSearchParams(useLocation().search).get('tab') === 'halls' ? 'halls' : 'school',
+  );
   const query = useQuery({ queryKey: ['settings'], queryFn: () => api('/settings') });
   const cache = useQueryClient();
   const mutation = useMutation({
@@ -43,7 +47,7 @@ export function SettingsPage({ user }: { user: User }) {
           ['directions', 'Направления'],
           ['integration', 'Интеграции'],
         ].map(([k, l]) => (
-          <button className={tab === k ? 'selected' : ''} onClick={() => setTab(k)} key={k}>
+          <button className={tab === k ? 'selected' : ''} onClick={() => guard(() => setTab(k))} key={k}>
             {l}
           </button>
         ))}
@@ -57,6 +61,7 @@ export function SettingsPage({ user }: { user: User }) {
               <div className="panel settings-panel">
                 <h2>Информация об организации</h2>
                 <Form
+                  key={query.data.updated_at}
                   fields={fields}
                   initial={query.data}
                   loading={mutation.isPending}

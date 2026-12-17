@@ -16,6 +16,7 @@ import './styles/compact.css';
 import './styles/tasks.css';
 import './styles/glass.css';
 import './styles/scenes.css';
+import './styles/product.css';
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <App />

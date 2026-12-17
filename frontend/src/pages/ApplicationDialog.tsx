@@ -1,10 +1,10 @@
 import { ageText } from './Overview';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
-import { save, useList, useLookup } from '../shared/api';
+import { api, save, useList, useLookup } from '../shared/api';
 import { day, statuses, type Row } from '../shared/config';
 import { organizationTime } from '../shared/time';
 import { Button, Form, Modal, QueryState, Value } from '../shared/ui';
@@ -23,6 +23,11 @@ export function ApplicationDialog({
   const navigate = useNavigate();
   const cache = useQueryClient();
   const [enroll, setEnroll] = useState(false);
+  const matches = useQuery<Row[]>({
+    queryKey: ['parent-matches', row.id],
+    enabled: enroll,
+    queryFn: () => api('/applications/' + row.id + '/parent-matches'),
+  });
   const [status, setStatus] = useState(row.status);
   const [owner, setOwner] = useState(row.owner_id || '');
   const [trial, setTrial] = useState(row.trial_session_id || '');
@@ -61,11 +66,11 @@ export function ApplicationDialog({
             },
             'PATCH',
           ),
-    onSuccess: (result) => {
-      cache.invalidateQueries();
+    onSuccess: async (result) => {
+      await cache.invalidateQueries();
       toast.success(enroll ? 'Ученик зачислен' : 'Заявка обновлена');
-      onClose();
-      if (enroll) openStudent(result.id);
+      if (enroll) navigate('/students?record=' + result.id, { replace: true });
+      else onClose();
     },
   });
   const close = () => {
@@ -104,21 +109,49 @@ export function ApplicationDialog({
       )}
       {enroll ? (
         <>
-          <p className="task-hint">
-            {row.group_id
-              ? 'Создадим карточки ребёнка и родителя и запишем ребёнка в группу.'
-              : 'Создадим карточки ребёнка и родителя. Группу можно выбрать в карточке ученика.'}
-          </p>
-          <Form
-            fields={[{ key: 'birth_date', label: 'Дата рождения ребёнка', type: 'date', required: true }]}
-            onSubmit={(data) => mutation.mutate(data)}
-            loading={mutation.isPending}
-            submitText="Зачислить"
-            onCancel={() => {
-              mutation.reset();
-              setEnroll(false);
-            }}
-          />
+          <QueryState query={matches}>
+            <p className="task-hint">
+              {matches.data?.length
+                ? 'Совпадает телефон или почта. Проверьте, кому можно открыть доступ к ребёнку.'
+                : 'Создадим карточки ученика и родителя.'}
+              {row.group_id && ' Ученик будет зачислен в выбранную группу.'}
+            </p>
+            <Form
+              fields={[
+                ...(matches.data?.length
+                  ? [
+                      {
+                        key: 'choice',
+                        label: 'Родитель',
+                        required: true,
+                        options: [
+                          ['', 'Выберите карточку'],
+                          ...matches.data.map((p) => [
+                            p.id,
+                            [p.name, p.phone, p.email].filter(Boolean).join(' · '),
+                          ]),
+                          ['new', 'Это другой человек, создать карточку'],
+                        ] as [string, string][],
+                      },
+                    ]
+                  : []),
+                { key: 'birth_date', label: 'Дата рождения ребёнка', type: 'date', required: true },
+              ]}
+              onSubmit={({ choice, birth_date }) =>
+                mutation.mutate({
+                  birth_date,
+                  parent_id: choice && choice !== 'new' ? choice : null,
+                  create_new_parent: choice === 'new',
+                })
+              }
+              loading={mutation.isPending}
+              submitText="Зачислить"
+              onCancel={() => {
+                mutation.reset();
+                setEnroll(false);
+              }}
+            />
+          </QueryState>
         </>
       ) : (
         <>
@@ -131,6 +164,7 @@ export function ApplicationDialog({
             </>
           ) : (
             <form
+              data-unsaved={dirty && !mutation.isPending && !mutation.isSuccess}
               className="form"
               onSubmit={(e) => {
                 e.preventDefault();

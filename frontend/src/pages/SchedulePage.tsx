@@ -1,3 +1,5 @@
+import { useRecord } from '../shared/useRecord';
+import { guard } from '../shared/Drafts';
 import { Segments } from '../shared/Insights';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, ListFilter } from 'lucide-react';
@@ -8,7 +10,7 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, Plus, MapPin, Check, X, Pencil } from 'lucide-react';
 import { toast } from 'sonner';
-import { save, useList, useLookup } from '../shared/api';
+import { save, useAll, useLookup } from '../shared/api';
 import { day, localDate, statuses, type Row, type User, type FieldDef } from '../shared/config';
 import { Badge, Button, Modal, Form, Empty, QueryState } from '../shared/ui';
 import { useRelations } from './ResourcePage';
@@ -41,7 +43,28 @@ export function SchedulePage({
   const [hall, setHall] = useState('');
   const [direction, setDirection] = useState('');
   const [editor, setEditor] = useState<Row | null | undefined>(undefined);
-  const [selected, setSelected] = useState<Row | null>(null);
+  const [selected, setSelected] = useRecord('schedule');
+  const [prefill, setPrefill] = useState<Row>({});
+  useEffect(() => {
+    if (selected) setDate(zonedLocal(selected.starts_at).slice(0, 10));
+  }, [selected?.id]);
+  function createSlot(ds: string, h = 16, copy?: Row) {
+    const at = new Date(ds + 'T00:00:00');
+    at.setHours(h + 1);
+    const defaults = lookups.group_id.find((g) => g.id === group);
+    setPrefill(
+      copy
+        ? { ...copy, id: undefined, recurring_id: undefined }
+        : {
+            starts_at: ds + 'T' + String(h).padStart(2, '0') + ':00',
+            ends_at: localDate(at) + 'T' + String(at.getHours()).padStart(2, '0') + ':00',
+            group_id: group,
+            coach_id: coach || defaults?.coach_id,
+            hall_id: hall || defaults?.hall_id,
+          },
+    );
+    setEditor(null);
+  }
   const [cancel, setCancel] = useState<Row | null>(null);
   const cache = useQueryClient();
   useEffect(() => {
@@ -54,13 +77,17 @@ export function SchedulePage({
     if (state.session) {
       setDate(zonedLocal(state.session.starts_at).slice(0, 10));
       setView('day');
-      setSelected(state.session);
+      navigate(
+        { pathname: location.pathname, search: '?record=' + state.session.id },
+        { replace: true, state: null },
+      );
+      return;
     }
     if (state.day) {
       setDate(localDate());
       setView('day');
     }
-    if (!attendanceMode && state.create && user.role === 'ADMIN') setEditor(null);
+    if (!attendanceMode && state.create && user.role === 'ADMIN') createSlot(date);
     navigate(location.pathname, { replace: true, state: null });
   }, [location.key]);
   const begin = new Date(date + 'T00:00:00');
@@ -69,10 +96,10 @@ export function SchedulePage({
   const end = new Date(begin);
   end.setDate(end.getDate() + (view === 'day' ? 1 : view === 'week' ? 7 : 32));
   if (view === 'month') end.setDate(1);
-  const query = useList('schedule', {
-    page_size: 200,
+  const query = useAll('schedule', {
     from: zonedToUtc(localDate(begin) + 'T00:00', timezone),
     to: zonedToUtc(localDate(end) + 'T00:00', timezone),
+    student_id: user.role === 'PARENT' ? new URLSearchParams(location.search).get('student_id') || '' : '',
     group_id: group,
     coach_id: coach,
     hall_id: hall,
@@ -132,6 +159,11 @@ export function SchedulePage({
     <section className="page">
       <div className="page-heading">
         <div>
+          {user.role === 'PARENT' && new URLSearchParams(location.search).has('student_id') && (
+            <Link className="text-link" to="/schedule">
+              Показать всех детей
+            </Link>
+          )}
           <h1>{attendanceMode ? 'Посещаемость' : 'Расписание тренировок'}</h1>
           {attendanceMode ? (
             <p>Выберите тренировку, чтобы отметить учеников</p>
@@ -145,7 +177,7 @@ export function SchedulePage({
           )}
         </div>
         {!attendanceMode && user.role === 'ADMIN' && (
-          <Button onClick={() => setEditor(null)}>
+          <Button onClick={() => createSlot(date)}>
             <Plus size={18} />
             Добавить тренировку
           </Button>
@@ -254,6 +286,15 @@ export function SchedulePage({
                           : training.filter((x) => Number(zonedLocal(x.starts_at).slice(11, 13)) === h);
                       return (
                         <div key={h} className="hour-slot">
+                          {!slot.length && !attendanceMode && user.role === 'ADMIN' && (
+                            <button
+                              className="slot-add"
+                              aria-label={'Создать тренировку ' + day(ds) + (h >= 0 ? ' в ' + h + ':00' : '')}
+                              onClick={() => createSlot(ds, h < 0 ? 16 : h)}
+                            >
+                              <Plus size={16} />
+                            </button>
+                          )}
                           {slot.map((x) => (
                             <div
                               className={`training-card ${color(x.group_id)} ${x.status === 'cancelled' ? 'cancelled' : ''}`}
@@ -340,11 +381,31 @@ export function SchedulePage({
       >
         <Form
           key={editor?.id || 'new'}
-          fields={editor ? fields.filter((x) => x.key !== 'repeat_weeks') : fields}
-          initial={editor || { starts_at: date + 'T16:00:00', ends_at: date + 'T17:00:00' }}
-          onSubmit={(data) =>
+          fields={
+            editor
+              ? [
+                  ...fields.filter((x) => x.key !== 'repeat_weeks'),
+                  ...(editor.recurring_id
+                    ? [
+                        {
+                          key: 'scope',
+                          label: 'Применить изменения',
+                          default: 'one',
+                          options: [
+                            ['one', 'Только это занятие'],
+                            ['future', 'Это и последующие'],
+                            ['all', 'Вся серия'],
+                          ] as [string, string][],
+                        },
+                      ]
+                    : []),
+                ]
+              : fields
+          }
+          initial={editor || prefill}
+          onSubmit={({ scope, ...data }) =>
             mutation.mutate({
-              path: '/schedule' + (editor ? '/' + editor.id : ''),
+              path: '/schedule' + (editor ? '/' + editor.id + '?scope=' + (scope || 'one') : ''),
               data,
               method: editor ? 'PATCH' : 'POST',
             })
@@ -403,21 +464,36 @@ export function SchedulePage({
                 <div>
                   <Button
                     variant="ghost"
-                    onClick={() => {
-                      setEditor(selected);
-                      setSelected(null);
-                    }}
+                    onClick={() =>
+                      guard(() => {
+                        setEditor(selected);
+                        setSelected(null);
+                      })
+                    }
                   >
                     <Pencil size={15} />
                     Перенести
                   </Button>
                   <Button
                     variant="ghost"
+                    onClick={() =>
+                      guard(() => {
+                        createSlot(date, 16, selected);
+                        setSelected(null);
+                      })
+                    }
+                  >
+                    Копировать
+                  </Button>
+                  <Button
+                    variant="ghost"
                     className="cancel-lesson"
-                    onClick={() => {
-                      setCancel(selected);
-                      setSelected(null);
-                    }}
+                    onClick={() =>
+                      guard(() => {
+                        setCancel(selected);
+                        setSelected(null);
+                      })
+                    }
                   >
                     <X size={15} />
                     Отменить тренировку
@@ -433,9 +509,9 @@ export function SchedulePage({
   );
 }
 function AttendanceEditor({ session, user }: { session: Row; user: User }) {
-  const members = useList('memberships', { group_id: session.group_id, status: 'active', page_size: 200 });
+  const members = useAll('memberships', { group_id: session.group_id, status: 'active' });
   const students = useLookup('students');
-  const attendance = useList('attendance', { session_id: session.id, page_size: 200 });
+  const attendance = useAll('attendance', { session_id: session.id });
   const [marks, setMarks] = useState<Record<string, { status: string; comment: string }>>({});
   const cache = useQueryClient();
   const canMark =
@@ -468,121 +544,128 @@ function AttendanceEditor({ session, user }: { session: Row; user: User }) {
     onError: (e: Error) => toast.error(e.message),
   });
   return (
-    <QueryState query={members}>
-      <QueryState query={attendance}>
-        <QueryState query={students}>
-          {session.status === 'cancelled' ? (
-            <p className="note">Занятие отменено</p>
-          ) : (
-            user.role !== 'PARENT' &&
-            new Date(session.starts_at) > new Date() && (
-              <p className="note">Посещаемость можно отметить после начала занятия.</p>
-            )
-          )}
-          {canMark && !!members.data?.items.length && (
-            <div className="attendance-toolbar">
-              <strong aria-live="polite">
-                Отмечено {roster.length - unmarked.length} из {roster.length}
-              </strong>
-              {!!unmarked.length && (
-                <Button
-                  variant="secondary"
-                  disabled={mutation.isPending}
-                  onClick={() =>
-                    setMarks({
-                      ...marks,
-                      ...Object.fromEntries(
-                        unmarked.map((x) => [
-                          x.student_id,
-                          { status: 'present', comment: current(x.student_id).comment },
-                        ]),
-                      ),
-                    })
-                  }
-                >
-                  <Check size={17} />
-                  {unmarked.length === roster.length ? 'Все присутствовали' : 'Остальные присутствовали'}
-                </Button>
-              )}
-            </div>
-          )}
-          <fieldset
-            disabled={mutation.isPending}
-            className={canMark ? 'attendance-list' : 'attendance-list roster'}
-          >
-            {members.data?.items.map((member) => {
-              const value = current(member.student_id);
-              return (
-                <div className="attendance-row" key={member.id}>
-                  <strong>{students.data?.find((s) => s.id === member.student_id)?.name || 'Ученик'}</strong>
-                  {canMark ? (
-                    <>
-                      <div className="attendance-statuses">
-                        {['present', 'absent', 'late', 'excused'].map((status) => (
-                          <button
-                            aria-pressed={value.status === status}
-                            className={value.status === status ? 'selected ' + status : ''}
-                            key={status}
-                            onClick={() =>
-                              setMarks({ ...marks, [member.student_id]: { status, comment: value.comment } })
-                            }
-                          >
-                            {statuses[status]}
-                          </button>
-                        ))}
-                      </div>
-                      {value.comment || comments.includes(member.student_id) ? (
-                        <input
-                          aria-label={`Комментарий: ${students.data?.find((s) => s.id === member.student_id)?.name || 'ученик'}`}
-                          placeholder="Комментарий (необязательно)"
-                          value={value.comment}
-                          onChange={(e) =>
-                            setMarks({
-                              ...marks,
-                              [member.student_id]: { status: value.status, comment: e.target.value },
-                            })
-                          }
-                        />
-                      ) : (
-                        <button
-                          className="text-button add-comment"
-                          onClick={() => setComments([...comments, member.student_id])}
-                        >
-                          + Комментарий
-                        </button>
-                      )}
-                    </>
-                  ) : value.status ? (
-                    <Badge value={value.status} />
-                  ) : null}
-                </div>
-              );
-            })}
-            {!members.data?.items.length && (
-              <Empty
-                title="В группе нет учеников"
-                description="Администратор может добавить учеников в разделе «Группы»."
-              />
+    <div data-unsaved={Object.keys(marks).length > 0}>
+      <QueryState query={members}>
+        <QueryState query={attendance}>
+          <QueryState query={students}>
+            {session.status === 'cancelled' ? (
+              <p className="note">Занятие отменено</p>
+            ) : (
+              user.role !== 'PARENT' &&
+              new Date(session.starts_at) > new Date() && (
+                <p className="note">Посещаемость можно отметить после начала занятия.</p>
+              )
             )}
-          </fieldset>
-          {hasDraft && (
-            <p role="status" className="note">
-              Выберите статус для каждого ученика с комментарием.
-            </p>
-          )}
-          {canMark && !!members.data?.items.length && (
-            <div className="form-actions">
-              <Button
-                disabled={hasDraft || !Object.values(marks).some((x) => x.status)}
-                loading={mutation.isPending}
-                onClick={() => mutation.mutate()}
-              >
-                Сохранить посещаемость
-              </Button>
-            </div>
-          )}
+            {canMark && !!members.data?.items.length && (
+              <div className="attendance-toolbar">
+                <strong aria-live="polite">
+                  Отмечено {roster.length - unmarked.length} из {roster.length}
+                </strong>
+                {!!unmarked.length && (
+                  <Button
+                    variant="secondary"
+                    disabled={mutation.isPending}
+                    onClick={() =>
+                      setMarks({
+                        ...marks,
+                        ...Object.fromEntries(
+                          unmarked.map((x) => [
+                            x.student_id,
+                            { status: 'present', comment: current(x.student_id).comment },
+                          ]),
+                        ),
+                      })
+                    }
+                  >
+                    <Check size={17} />
+                    {unmarked.length === roster.length ? 'Все присутствовали' : 'Остальные присутствовали'}
+                  </Button>
+                )}
+              </div>
+            )}
+            <fieldset
+              disabled={mutation.isPending}
+              className={canMark ? 'attendance-list' : 'attendance-list roster'}
+            >
+              {members.data?.items.map((member) => {
+                const value = current(member.student_id);
+                return (
+                  <div className="attendance-row" key={member.id}>
+                    <strong>
+                      {students.data?.find((s) => s.id === member.student_id)?.name || 'Ученик'}
+                    </strong>
+                    {canMark ? (
+                      <>
+                        <div className="attendance-statuses">
+                          {['present', 'absent', 'late', 'excused'].map((status) => (
+                            <button
+                              aria-pressed={value.status === status}
+                              className={value.status === status ? 'selected ' + status : ''}
+                              key={status}
+                              onClick={() =>
+                                setMarks({
+                                  ...marks,
+                                  [member.student_id]: { status, comment: value.comment },
+                                })
+                              }
+                            >
+                              {statuses[status]}
+                            </button>
+                          ))}
+                        </div>
+                        {value.comment || comments.includes(member.student_id) ? (
+                          <input
+                            aria-label={`Комментарий: ${students.data?.find((s) => s.id === member.student_id)?.name || 'ученик'}`}
+                            placeholder="Комментарий (необязательно)"
+                            value={value.comment}
+                            onChange={(e) =>
+                              setMarks({
+                                ...marks,
+                                [member.student_id]: { status: value.status, comment: e.target.value },
+                              })
+                            }
+                          />
+                        ) : (
+                          <button
+                            className="text-button add-comment"
+                            onClick={() => setComments([...comments, member.student_id])}
+                          >
+                            + Комментарий
+                          </button>
+                        )}
+                      </>
+                    ) : value.status ? (
+                      <Badge value={value.status} />
+                    ) : null}
+                  </div>
+                );
+              })}
+              {!members.data?.items.length && (
+                <Empty
+                  title="В группе нет учеников"
+                  description="Администратор может добавить учеников в разделе «Группы»."
+                />
+              )}
+            </fieldset>
+            {hasDraft && (
+              <p role="status" className="note">
+                Выберите статус для каждого ученика с комментарием.
+              </p>
+            )}
+            {canMark && !!members.data?.items.length && (
+              <div className="form-actions">
+                <Button
+                  disabled={hasDraft || !Object.values(marks).some((x) => x.status)}
+                  loading={mutation.isPending}
+                  onClick={() => mutation.mutate()}
+                >
+                  Сохранить посещаемость
+                </Button>
+              </div>
+            )}
+          </QueryState>
         </QueryState>
       </QueryState>
-    </QueryState>
+    </div>
   );
 }
