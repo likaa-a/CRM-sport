@@ -1,0 +1,35 @@
+import { test, expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+const demo = JSON.parse(readFileSync('../.local/demo-access.json', 'utf8'));
+
+test('Поиск, фильтры, быстрые действия и мобильное меню', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByLabel('Электронная почта').fill(demo.ADMIN.email);
+  await page.getByLabel('Пароль', { exact: true }).fill(demo.ADMIN.password);
+  await page.getByRole('button', { name: 'Войти', exact: true }).click();
+  await page.getByRole('button', { name: 'Добавить', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Ученика' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('ФИО')).toBeVisible();
+  await expect(dialog.getByLabel('Адрес', { exact: true })).toBeHidden();
+  await dialog.locator('summary').click();
+  await expect(dialog.getByLabel('Адрес', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Фильтры' }).click();
+  await page.getByLabel('Фильтр по статусу').selectOption('archived');
+  await expect(page.getByText('Ничего не найдено')).toBeVisible();
+  await page.getByText('Сбросить поиск и фильтры').click();
+  await expect(page.locator('.student-line').first()).toBeVisible();
+  await page.keyboard.press('Control+k');
+  await dialog.getByRole('searchbox').fill('Артём Морозов');
+  await dialog.getByRole('button', { name: /Артём Морозов/ }).click();
+  await expect(dialog.getByRole('heading', { name: 'Артём Морозов' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.getByLabel('Открыть меню').click();
+  await dialog.getByRole('link', { name: 'Группы', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('heading', { name: /^Группы/ })).toBeVisible();
+  await page.getByRole('navigation', { name: 'Быстрый доступ' }).getByText('Расписание').click();
+  await expect(page.getByLabel('Дата календаря')).toBeVisible();
+});

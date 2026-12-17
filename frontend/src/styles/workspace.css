@@ -1,0 +1,782 @@
+/* Navigation and common controls */
+body {
+  font-weight: 500;
+}
+button,
+a,
+input,
+select,
+textarea {
+  touch-action: manipulation;
+}
+.button,
+.text-link,
+.text-button,
+.sidebar nav a,
+.profile-trigger,
+table,
+.tabs button,
+.toolbar select,
+.search-field input,
+.login-options {
+  font-size: 14px;
+}
+.button.ghost {
+  color: var(--primary);
+}
+.button.ghost:hover {
+  background: var(--light);
+}
+.page {
+  max-width: 1500px;
+  padding: 32px var(--gutter) 44px;
+}
+.page-heading {
+  flex-direction: row;
+  align-items: center;
+  margin-bottom: 24px;
+}
+.page-heading h1,
+.page-heading p,
+.details dd,
+.panel h2,
+.panel strong,
+.notification-row p {
+  overflow-wrap: anywhere;
+}
+.panel-heading h2 {
+  font-size: 18px;
+  line-height: 1.4;
+}
+.panel-heading {
+  padding: 22px 24px 18px;
+}
+.panel-heading .text-link {
+  font-size: 13px;
+  white-space: nowrap;
+}
+.panel-heading p,
+.empty p,
+.dialog-heading p,
+.details dt,
+.summary-list > div,
+.occupancy-list > div > div:first-child,
+.pagination {
+  font-size: 13px;
+}
+.badge {
+  font-size: 12px;
+  line-height: 1.4;
+}
+.sidebar {
+  padding: 0 14px 12px;
+}
+.side-head {
+  height: 68px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px 0 11px;
+  margin-bottom: 14px;
+}
+.sidebar .brand-link {
+  margin: 0;
+  padding: 0;
+  display: flex;
+}
+.sidebar .brand {
+  font-size: 27px;
+}
+.sidebar .brand-mark {
+  scale: 0.9;
+}
+.sidebar nav {
+  gap: 0;
+  overscroll-behavior: contain;
+  padding-right: 2px;
+}
+.nav-group {
+  display: grid;
+  gap: 2px;
+}
+.nav-group + .nav-group {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  margin-top: 10px;
+}
+.sidebar nav a {
+  min-height: 42px;
+  gap: 12px;
+  color: #51484e;
+  padding: 9px 12px;
+  font-weight: 600;
+}
+.sidebar nav a svg,
+.school-public svg {
+  stroke-width: 1.8;
+}
+.sidebar nav a:focus-visible {
+  outline-offset: -3px;
+}
+.sidebar .school-public {
+  padding: 14px 12px 6px;
+  border-top: 1px solid var(--border);
+  margin-top: 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.school-public:hover {
+  color: var(--primary);
+}
+.collapsed .side-head,
+.collapsed .school-public {
+  justify-content: center;
+  padding-inline: 0;
+}
+.expand-menu {
+  margin: 0 auto 12px;
+}
+.topbar {
+  padding-inline: var(--gutter);
+}
+.school-title {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+  font-weight: 700;
+  font-size: 15px;
+}
+.school-title > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.school-title small {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--primary);
+  padding: 3px 8px;
+  background: var(--light);
+  border-radius: 6px;
+}
+.topbar-right {
+  gap: 16px;
+  flex-shrink: 0;
+}
+.search-trigger {
+  background: var(--background);
+  border-radius: 10px;
+  color: var(--muted);
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  font-size: 13px;
+}
+.search-trigger:hover {
+  background: var(--light);
+  color: var(--primary);
+}
+.search-trigger kbd {
+  margin-left: 18px;
+  font: inherit;
+  font-size: 12px;
+}
+.notification-bell i {
+  height: 9px;
+  width: 9px;
+  right: 6px;
+  top: 5px;
+  background: var(--secondary);
+  border-width: 1.5px;
+}
+.profile-trigger {
+  border-left: 1px solid var(--border);
+  padding-left: 20px;
+}
+.profile-trigger .avatar {
+  color: var(--primary);
+  font-size: 13px;
+}
+.profile-name {
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 6px;
+}
+.profile-name small {
+  display: block;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.dropdown-content {
+  border: 1px solid var(--border);
+  min-width: 200px;
+}
+.quick-nav {
+  display: none;
+}
+.dialog-content:has(.school-search) {
+  max-width: 560px;
+}
+.school-search .search-field {
+  max-width: none;
+}
+.search-field input:not([type='checkbox']) {
+  padding-left: 40px;
+}
+.school-search h3 {
+  color: var(--muted);
+  font-weight: 600;
+  margin: 20px 8px 6px;
+  font-size: 13px;
+}
+.school-search section button {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  justify-content: space-between;
+  width: 100%;
+  padding: 10px;
+  border-radius: 8px;
+}
+.school-search section button:is(:hover, :focus-visible) {
+  background: var(--light);
+  color: var(--primary);
+}
+.school-search small {
+  display: block;
+  color: var(--muted);
+}
+.school-search p {
+  margin-top: 16px;
+  color: var(--muted);
+}
+/* The working day */
+.current-day::first-letter,
+.agenda h3::first-letter {
+  text-transform: uppercase;
+}
+.overview .page-heading p {
+  margin-top: 4px;
+}
+.agenda-line:hover,
+.inbox-line:hover,
+.student-line:hover {
+  background: #fbf7f8;
+}
+.agenda-line:focus-visible,
+.inbox-line:focus-visible {
+  outline-offset: -3px;
+}
+.day-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(330px, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+.day-aside {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+.day-board .panel-heading {
+  padding: 22px 24px;
+}
+.agenda h3 {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 600;
+  padding: 9px 24px;
+  background: #faf8f9;
+  border-block: 1px solid #f1edef;
+}
+.agenda-line,
+.inbox-line {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 24px;
+  min-width: 0;
+}
+.agenda-line + .agenda-line,
+.inbox-line + .inbox-line,
+.panel-heading + .inbox-line {
+  border-top: 1px solid #f1edef;
+}
+.agenda-line > svg,
+.inbox-line > svg:last-child {
+  color: var(--muted);
+  margin-left: auto;
+}
+.lesson-time {
+  display: grid;
+  gap: 3px;
+  padding-right: 20px;
+  border-right: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+.lesson-time strong {
+  color: var(--primary);
+  font-size: 16px;
+}
+.lesson-name,
+.inbox-line > span:not(.avatar) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lesson-name strong,
+.inbox-line strong {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+}
+.lesson-time span,
+.lesson-name span,
+.inbox-line small,
+.lesson-hall {
+  font-size: 13px;
+  color: var(--muted);
+}
+.lesson-name span,
+.inbox-line small {
+  display: block;
+  margin-top: 4px;
+}
+.lesson-hall {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  max-width: 33%;
+  overflow-wrap: anywhere;
+}
+.inbox-line {
+  gap: 13px;
+}
+.inbox-line .avatar {
+  background: #f4eff1;
+  color: var(--primary);
+  font-size: 14px;
+}
+.events-panel .inbox-line > svg:first-child {
+  color: var(--accent);
+}
+.overview-more {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 18px;
+  margin-top: 24px;
+}
+.overview-more details {
+  color: var(--muted);
+  font-size: 13px;
+}
+.overview-more summary {
+  text-align: right;
+  cursor: pointer;
+  font-weight: 600;
+}
+.overview-more details > div {
+  display: flex;
+  gap: 24px;
+  justify-content: space-between;
+  margin: 12px 0;
+}
+.overview-more time {
+  white-space: nowrap;
+}
+.dashboard .metric > strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 24px;
+}
+.dashboard .metric-top {
+  font-size: 13px;
+}
+.dashboard .metric small {
+  font-size: 12px;
+}
+.dashboard-main > .panel:only-child,
+.children-grid > .child-card:only-child {
+  grid-column: 1/-1;
+}
+.subnavigation {
+  padding: 20px var(--gutter) 0;
+  max-width: 1500px;
+  margin: auto;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.subnavigation + .page {
+  padding-top: 20px;
+}
+.record-count {
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 18px;
+  letter-spacing: 0;
+  vertical-align: middle;
+}
+.list-tools {
+  gap: 10px;
+  padding: 16px 20px;
+}
+.list-tools .search-field {
+  max-width: 440px;
+}
+.list-tools .export {
+  margin-left: auto;
+  color: var(--muted);
+}
+.filter-bar {
+  background: #fbfafb;
+}
+.filter-bar label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.student-list {
+  container-type: inline-size;
+}
+.student-head,
+.student-line {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr 1fr 130px 40px;
+  align-items: center;
+  gap: 14px;
+  padding: 15px 24px;
+}
+.student-head {
+  color: var(--muted);
+  font-size: 13px;
+  background: #fcfbfc;
+  font-weight: 600;
+}
+.student-line {
+  border-top: 1px solid #f1edef;
+}
+.student-line > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.student-line small,
+.student-contacts a {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.student-contacts a:hover {
+  text-decoration: underline;
+  color: var(--primary);
+}
+.student-line .badge {
+  justify-self: start;
+}
+.student-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.student-identity .record-name {
+  font-size: 15px;
+  font-weight: 700;
+}
+.student-identity .avatar {
+  background: #f5eff1;
+  color: var(--primary);
+}
+.student-actions {
+  text-align: right;
+}
+@container (max-width:850px) {
+  .student-head,
+  .student-line {
+    grid-template-columns: 1fr 1fr 1fr 104px 36px;
+    gap: 10px;
+    padding-inline: 16px;
+  }
+  .student-identity .avatar {
+    display: none;
+  }
+}
+@container (max-width:680px) {
+  .student-head {
+    display: none;
+  }
+  .student-line {
+    grid-template-columns: minmax(0, 1fr) auto 36px;
+    gap: 8px;
+  }
+  .student-line .badge {
+    grid-area: 1/2;
+  }
+  .student-actions {
+    grid-area: 1/3;
+  }
+  .student-class,
+  .student-contacts {
+    grid-column: 1/-1;
+    font-size: 13px;
+  }
+  .student-line small,
+  .student-contacts a {
+    display: inline-block;
+    margin: 0 0 0 8px;
+  }
+  .student-identity small {
+    display: block;
+    margin: 2px 0 0;
+  }
+  .student-contacts a {
+    color: var(--primary);
+  }
+}
+td.row-actions {
+  text-align: right;
+}
+.details dd {
+  overflow-wrap: anywhere;
+}
+.detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.detail-actions .icon-button {
+  width: auto;
+  padding: 0 10px;
+  gap: 7px;
+  color: var(--primary);
+}
+.detail-actions .icon-button:after {
+  content: attr(aria-label);
+}
+.detail-actions .danger-text {
+  color: #a13333;
+}
+.optional-fields {
+  margin-top: 22px;
+}
+.optional-fields summary {
+  color: var(--primary);
+  font-weight: 600;
+  cursor: pointer;
+  padding-block: 8px;
+}
+.optional-fields .form-grid {
+  margin-top: 14px;
+}
+.dialog-content:has(.form-actions):not(:has(.form, .attendance-list)) {
+  max-width: 490px;
+}
+.dialog-content .form-actions {
+  position: sticky;
+  bottom: -28px;
+  background: white;
+  padding: 14px 0 20px;
+  margin: 14px 0 -12px;
+  z-index: 4;
+}
+.dialog-heading:has(.sr-only) {
+  align-items: center;
+  margin-bottom: 18px;
+}
+.form-grid .field:has(input[type='checkbox']) {
+  flex-direction: row-reverse;
+  align-items: center;
+  justify-content: flex-end;
+}
+.form-grid .field:has(textarea) {
+  grid-column: 1/-1;
+}
+.form-grid textarea {
+  height: auto;
+}
+.date-control > input:not([type='checkbox']) {
+  padding-right: 36px;
+}
+.date-calendar input:not([type='checkbox']) {
+  height: 100%;
+  padding: 0;
+}
+.calendar-toolbar {
+  flex-wrap: wrap;
+  gap: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.calendar-toolbar .segmented {
+  margin-left: auto;
+}
+.calendar-day-title {
+  gap: 3px;
+  margin-bottom: 14px;
+}
+.calendar-day-title small {
+  font-size: 12px;
+}
+.training-main > strong,
+.training-main .training-time,
+.month .training-main > strong,
+.month .training-main .training-time {
+  font-size: 13px;
+}
+.training-main > span,
+.segmented button,
+.attendance-statuses button,
+.month .training-main > span {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.add-comment {
+  font-size: 12px;
+}
+.attendance-list .attendance-row {
+  gap: 10px;
+}
+.attendance-list .attendance-row > strong {
+  font-size: 15px;
+}
+.children-grid .child-subscription {
+  margin: 16px 0;
+}
+.public-page .school-hero {
+  padding-block: 48px;
+}
+.public-page .school-art {
+  min-height: 250px;
+}
+.public-section {
+  padding-block: 36px;
+}
+.school-art .sports-track {
+  margin: 0;
+}
+.public-section .text-button {
+  min-height: 40px;
+}
+.auth-form .field label,
+.auth-form .login-options {
+  font-size: 14px;
+}
+.list-heading {
+  display: flex;
+  gap: 22px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.list-heading .subnavigation {
+  margin: 0;
+  padding: 0;
+  display: flex;
+  gap: 16px;
+}
+.list-heading .subnavigation a {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--primary);
+  font-weight: 600;
+  padding: 6px 0;
+}
+.list-heading .subnavigation a:hover {
+  text-decoration: underline;
+}
+.session-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-bottom: 14px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+.session-summary .button.cancel-lesson {
+  color: #a13333;
+}
+.session-summary .button {
+  padding-inline: 10px;
+}
+.calendar-grid .training-main {
+  gap: 4px;
+}
+.calendar-grid .training-main:hover {
+  background: #eedde3;
+}
+.day .training-card {
+  max-width: none;
+}
+.day .training-main {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr 1fr 1fr;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+}
+.day .no-training {
+  font-size: 15px;
+  color: var(--muted);
+  padding: 34px 0;
+}
+.calendar-day-title {
+  font-size: 13px;
+}
+.calendar-grid.day {
+  min-height: 280px;
+}
+@media (max-width: 767px) {
+  .list-heading {
+    gap: 8px 18px;
+  }
+  .day .training-main {
+    display: flex;
+    gap: 5px;
+    align-items: flex-start;
+  }
+  .day .calendar-day {
+    padding: 14px;
+  }
+  .session-summary > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0;
+  }
+  .session-summary .button {
+    font-size: 13px;
+    padding-inline: 6px;
+  }
+  .calendar-panel .toolbar select {
+    max-width: 100%;
+    min-width: 100%;
+  }
+  .details .text-link {
+    min-height: 32px;
+  }
+  .page-heading > .button {
+    width: 100%;
+  }
+  .quick-nav a[href='/subscriptions'] {
+    font-size: 10px;
+  }
+  .detail-actions .icon-button {
+    white-space: normal;
+    text-align: left;
+    min-height: 40px;
+    height: auto;
+  }
+  .topbar-right .search-trigger,
+  .topbar-right .icon-button {
+    width: 38px;
+    height: 42px;
+    justify-content: center;
+  }
+}

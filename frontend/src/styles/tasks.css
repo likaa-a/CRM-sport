@@ -1,0 +1,169 @@
+.compact-dialog {
+  width: min(570px, calc(100vw - 32px));
+}
+.dialog-heading > div,
+.dialog-heading h2,
+.inline-step,
+.details > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dialog-heading > button {
+  flex-shrink: 0;
+}
+.compact-dialog .form-grid > .field:last-child:nth-child(odd),
+.inline-step .form-grid > .field:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.case-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  background: var(--light);
+  border-radius: var(--control-radius);
+  padding: 16px 18px;
+  margin-bottom: 20px;
+  overflow-wrap: anywhere;
+}
+.case-summary span {
+  width: 100%;
+  color: var(--primary-dark);
+  font-size: 13px;
+}
+.case-event {
+  display: grid;
+  gap: 3px;
+  padding-block: 10px;
+  border-top: 1px solid var(--border);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.case-event strong,
+.task-hint {
+  font-size: 13px;
+  color: var(--muted);
+}
+.task-hint {
+  margin: 0 0 18px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+label.field {
+  font-size: 13px;
+  font-weight: 600;
+}
+label.field :is(select, textarea) {
+  font-weight: 400;
+  font-size: 14px;
+}
+.inline-step .dialog-heading {
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+.inline-step h3 {
+  font-size: 18px;
+}
+.inline-step .dialog-heading .button {
+  padding-inline: 8px;
+}
+.detail-actions {
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+  margin: 0;
+  gap: 6px;
+}
+.detail-actions:empty {
+  display: none;
+}
+.detail-actions .icon-button {
+  white-space: normal;
+  height: auto;
+  min-height: 40px;
+  text-align: left;
+}
+.attendance-toolbar,
+.roster .attendance-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.attendance-list.roster {
+  gap: 0;
+}
+.roster .attendance-row {
+  padding-block: 12px;
+}
+.roster .attendance-row strong {
+  margin-bottom: 0;
+}
+@media (min-width: 1201px) {
+  .calendar-grid.month .calendar-day:first-child {
+    grid-column-start: var(--start-day);
+  }
+}
+@media (max-width: 600px) {
+  .compact-dialog {
+    padding: 20px;
+  }
+  .compact-dialog .form-grid,
+  .inline-step .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .compact-dialog .form-actions {
+    bottom: -20px;
+    margin-bottom: -16px;
+    padding-block: 12px 16px;
+  }
+  .compact-dialog .form-actions .button {
+    flex: auto;
+    padding-inline: 12px;
+  }
+  label.field :is(select, textarea) {
+    font-size: 16px;
+  }
+  .attendance-toolbar > .button,
+  .embedded-actions > .button {
+    width: 100%;
+  }
+  .inline-step h3 {
+    font-size: 16px;
+  }
+}
+.record-tabs {
+  align-items: center;
+}
+.record-tabs select.more-tabs {
+  width: auto;
+  max-width: 160px;
+  color: var(--primary);
+  font-weight: 600;
+  border: 0;
+  margin-left: auto;
+}
+.record-tabs .mobile-tabs {
+  display: none;
+}
+@media (max-width: 840px) {
+  .record-tabs {
+    border: 0;
+    margin-bottom: 16px;
+  }
+  .record-tabs button,
+  .record-tabs select.more-tabs {
+    display: none;
+  }
+  .record-tabs select.mobile-tabs {
+    display: block;
+    color: var(--primary);
+    background-color: var(--light);
+    font-weight: 700;
+    border: 0;
+    width: 100%;
+  }
+}

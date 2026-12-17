@@ -1,0 +1,8 @@
+.env
+__pycache__
+.pytest_cache
+uploads
+tests
+
+seed_e2e.py
+generate_er.py

@@ -1,0 +1,85 @@
+.demo-link {
+  width: 100%;
+  margin-top: 22px;
+}
+.auth-form .demo-link + form {
+  margin-top: 22px;
+}
+.auth-main:has(.demo-form) {
+  padding-block: 28px;
+}
+.auth-form.demo-form {
+  max-width: 428px;
+}
+.demo-form > p {
+  line-height: 1.5;
+}
+.demo-accounts {
+  margin-top: 20px;
+  border-block: 1px solid var(--border);
+}
+.demo-account {
+  padding: 10px 0 16px;
+}
+.demo-account + .demo-account {
+  border-top: 1px solid var(--border);
+}
+.demo-account > div, .demo-account h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.demo-account > div {
+  justify-content: space-between;
+}
+.demo-account h3 {
+  font-size: 16px;
+}
+.demo-account h3 svg {
+  color: var(--primary);
+}
+.demo-account .button {
+  padding-inline: 10px;
+}
+.demo-account dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 4px 14px;
+  margin-top: 2px;
+  font-size: 14px;
+}
+.demo-account dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+.demo-account dd {
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+.demo-account dd:last-child {
+  font-family: Consolas, monospace;
+}
+.demo-form .back-link {
+  font-size: 14px;
+  font-weight: 600;
+}
+@media(max-width:767px) {
+  .auth-main:has(.demo-form) {
+    justify-content: flex-start;
+    padding-inline: 20px;
+  }
+  .auth-form.demo-form {
+    margin-top: 54px;
+  }
+  .demo-form h2 {
+    font-size: 24px;
+  }
+  .demo-account dl {
+    gap: 4px 10px;
+    font-size: 13px;
+  }
+  .demo-account .button {
+    padding-inline: 5px;
+  }
+}

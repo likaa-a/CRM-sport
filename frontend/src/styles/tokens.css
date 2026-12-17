@@ -1,0 +1,81 @@
+:root {
+  --color-white: #fff;
+  --color-cherry: #670626;
+  --color-cherry-medium: #922044;
+  --color-cherry-dark: #430419;
+  --color-cherry-light: #f8edf1;
+  --color-matcha: #bad797;
+  --color-matcha-medium: #9fbe79;
+  --color-matcha-dark: #527333;
+  --color-matcha-light: #eff5e7;
+  --color-background: #fafafa;
+  --color-surface: #fff;
+  --color-neutral: #f5f5f5;
+  --color-text-primary: #211c1e;
+  --color-text-secondary: #777176;
+  --color-border: #eae7e9;
+  --glass-background: rgba(255, 255, 255, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.9);
+  --glass-blur: 24px;
+  --glass-filter: blur(var(--glass-blur)) saturate(140%);
+  --glass-fill: linear-gradient(140deg, #ffffffea, #ffffff96 54%, #ffffffb8);
+  --glass-control: linear-gradient(150deg, #fffffff5, #ffffff9c);
+  --cherry-fill: linear-gradient(
+    161deg,
+    #ab345a 0%,
+    var(--color-cherry-medium) 23%,
+    var(--color-cherry) 76%,
+    #820e36
+  );
+  --radius-xs: 8px;
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+  --radius-2xl: 36px;
+  --radius-pill: 999px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --shadow-soft: 0 4px 12px #24141a09;
+  --shadow-glass:
+    0 9px 32px #4304190e, 0 2px 6px #43041905, inset 0 1px 1px #fffffff2, inset 0 -1px 1px #ffffff75;
+  --shadow-control: 0 3px 9px #4304190a, inset 0 1px 1px #fff;
+  --shadow-cherry: 0 4px 13px #67062626, inset 0 1px 2px #ffffff61, inset 0 -1px 2px #ff94b441;
+  --transition-fast: 150ms ease;
+  --transition-normal: 250ms ease;
+  --transition-slow: 400ms ease;
+  --primary: var(--color-cherry);
+  --primary-dark: var(--color-cherry-dark);
+  --secondary: var(--color-cherry-medium);
+  --accent: var(--secondary);
+  --light: var(--color-cherry-light);
+  --background: var(--color-background);
+  --surface: var(--color-surface);
+  --text: var(--color-text-primary);
+  --muted: #686168;
+  --border: var(--color-border);
+  --success: var(--color-matcha-dark);
+  --warning: #885022;
+  --error: #a02636;
+  --info: #365d7b;
+  --radius: var(--radius-lg);
+  --control-radius: var(--radius-md);
+  --sidebar: 236px;
+  --shadow: 0 18px 68px #4304191f, inset 0 1px 2px white;
+  --gutter: clamp(22px, 2.1vw, 36px);
+  --gap: clamp(16px, 1.45vw, 24px);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root {
+    --glass-fill: var(--surface);
+    --glass-background: var(--surface);
+    --glass-control: var(--surface);
+  }
+}

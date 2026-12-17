@@ -1,0 +1,13 @@
+.git
+.venv
+.local
+.impeccable
+frontend/node_modules
+frontend/dist
+frontend/test-results
+frontend/playwright-report
+backend/.env
+backend/uploads
+.env
+
+frontend/*.tsbuildinfo

@@ -1,0 +1,436 @@
+@media (max-height: 850px) and (min-width: 768px) {
+  .sidebar .side-head {
+    margin-bottom: 4px;
+    height: 60px;
+  }
+  .sidebar nav a {
+    min-height: 36px;
+    padding-block: 7px;
+  }
+  .nav-group + .nav-group {
+    padding-top: 6px;
+    margin-top: 6px;
+  }
+}
+@media (max-width: 1200px) {
+  .agenda-line,
+  .inbox-line,
+  .day-board .panel-heading {
+    padding-inline: 18px;
+  }
+  .agenda-line {
+    gap: 12px;
+  }
+  .day-board {
+    grid-template-columns: 1.3fr 1fr;
+    gap: 16px;
+  }
+  .lesson-time {
+    padding-right: 14px;
+  }
+  .day-board .panel-heading {
+    flex-wrap: wrap;
+  }
+  .calendar-grid.month {
+    grid-template-columns: 1fr;
+  }
+  .month .calendar-day {
+    display: grid;
+    grid-template-columns: 60px minmax(0, 1fr);
+    gap: 8px;
+    padding: 12px;
+  }
+  .month .calendar-day-title {
+    grid-row: 1/10;
+  }
+  .month .training-main > strong,
+  .month .training-main .training-time {
+    font-size: 14px;
+  }
+  .month .no-training {
+    text-align: left;
+    margin: 18px;
+  }
+}
+@media (max-width: 1100px) {
+  :root {
+    --sidebar: 208px;
+  }
+  .sidebar {
+    padding-inline: 10px;
+  }
+  .sidebar nav a {
+    font-size: 13px;
+    gap: 9px;
+    padding-inline: 9px;
+  }
+  .side-head {
+    padding-inline: 8px 0;
+  }
+  .side-head .brand {
+    font-size: 24px;
+    gap: 7px;
+  }
+  .search-trigger kbd {
+    display: none;
+  }
+  .search-trigger {
+    background: none;
+    padding-inline: 8px;
+  }
+  .day-board {
+    grid-template-columns: 1fr;
+  }
+  .topbar-right {
+    gap: 10px;
+  }
+  .dashboard .page-heading {
+    flex-wrap: wrap;
+  }
+  .page-heading .period-picker {
+    margin: 0;
+  }
+  .dashboard-main,
+  .dashboard-bottom {
+    grid-template-columns: 1fr;
+  }
+  .calendar-toolbar .segmented button {
+    padding-inline: 10px;
+  }
+  .day-board .panel-heading {
+    padding-block: 18px;
+  }
+}
+@media (max-width: 767px) {
+  :root {
+    --gutter: 16px;
+    --sidebar: 248px;
+  }
+  .app-shell > .sidebar {
+    display: none;
+  }
+  .mobile-drawer {
+    width: min(300px, 88vw);
+    transform: none;
+    padding: 0 14px 16px;
+    z-index: 90;
+  }
+  .mobile-drawer nav a {
+    font-size: 15px;
+    padding: 12px;
+    gap: 14px;
+    min-height: 46px;
+  }
+  .mobile-drawer .side-head {
+    margin-bottom: 8px;
+  }
+  .mobile-backdrop {
+    z-index: 85;
+  }
+  .workspace {
+    padding-bottom: calc(66px + env(safe-area-inset-bottom));
+    width: 100%;
+  }
+  .quick-nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    z-index: 35;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .quick-nav > a,
+  .quick-nav > button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 8px 0;
+    min-height: 64px;
+    font-weight: 600;
+    font-size: clamp(11px, 3vw, 13px);
+    color: var(--muted);
+  }
+  .quick-nav a.active,
+  .quick-nav button[data-state='open'] {
+    color: var(--primary);
+    font-weight: 700;
+  }
+  .quick-nav a.active svg {
+    stroke-width: 2.5;
+  }
+  .quick-nav .active:focus-visible {
+    outline-offset: -4px;
+  }
+  .topbar {
+    padding-inline: var(--gutter);
+    height: 60px;
+    gap: 8px;
+  }
+  .topbar-right {
+    gap: 4px;
+  }
+  .profile-trigger {
+    padding: 0 0 0 6px;
+    border: 0;
+  }
+  .profile-trigger .avatar {
+    width: 33px;
+    height: 33px;
+  }
+  .school-title {
+    font-size: 13px;
+    gap: 6px;
+  }
+  .school-title small {
+    font-size: 11px;
+    padding-inline: 5px;
+  }
+  .page {
+    padding: 22px var(--gutter);
+  }
+  .page-heading {
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+  .page-heading h1 {
+    font-size: 23px;
+  }
+  .overview .page-heading h1 {
+    font-size: 22px;
+  }
+  .overview .page-heading .button {
+    padding: 8px 12px;
+  }
+  .overview .page-heading {
+    gap: 10px;
+  }
+  .page-heading p {
+    font-size: 13px;
+  }
+  .panel-heading,
+  .day-board .panel-heading {
+    padding: 18px 16px;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .panel-heading h2 {
+    font-size: 16px;
+  }
+  .panel-heading .text-link {
+    font-size: 13px;
+  }
+  .agenda h3 {
+    padding: 8px 16px;
+  }
+  .agenda-line,
+  .inbox-line {
+    padding: 14px 16px;
+  }
+  .agenda-line {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 4px 13px;
+  }
+  .lesson-time {
+    grid-row: 1/3;
+    padding-right: 12px;
+    align-self: stretch;
+    align-content: center;
+  }
+  .lesson-name strong,
+  .inbox-line strong {
+    font-size: 14px;
+  }
+  .lesson-name span,
+  .lesson-time span,
+  .lesson-hall,
+  .inbox-line small {
+    font-size: 12px;
+  }
+  .lesson-hall {
+    grid-column: 2;
+    max-width: none;
+    gap: 4px;
+  }
+  .agenda-line > svg {
+    grid-column: 3;
+    grid-row: 1/3;
+  }
+  .overview-more {
+    flex-direction: column;
+  }
+  .overview-more details {
+    width: 100%;
+  }
+  .overview-more summary {
+    text-align: left;
+  }
+  .day-aside {
+    gap: 16px;
+  }
+  .resource-page .heading-actions {
+    width: auto;
+  }
+  .heading-actions:empty {
+    display: none;
+  }
+  .resource-page .heading-actions .button {
+    font-size: 13px;
+    padding-inline: 12px;
+  }
+  .subnavigation {
+    padding-top: 16px;
+    gap: 15px;
+    font-size: 13px;
+  }
+  .list-tools {
+    padding: 12px;
+    gap: 6px;
+  }
+  .list-tools .search-field {
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .list-tools .button,
+  .filter-bar .button {
+    min-height: 40px;
+    padding: 8px 10px;
+  }
+  .filter-bar > select {
+    min-width: 140px;
+    font-size: 14px;
+  }
+  .search-field input:not([type='checkbox']) {
+    font-size: 14px;
+  }
+  .details {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .details dt {
+    margin-bottom: 3px;
+  }
+  .details dd {
+    font-size: 15px;
+  }
+  .dialog-content {
+    max-height: 92dvh;
+  }
+  .dialog-content .form-actions {
+    bottom: -22px;
+    flex-wrap: wrap;
+  }
+  .form-actions > .button {
+    white-space: normal;
+  }
+  .form-grid input:not([type='checkbox']),
+  .form-grid select,
+  .auth-form input:not([type='checkbox']) {
+    font-size: 16px;
+  }
+  .tabs button {
+    font-size: 13px;
+  }
+  td {
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+  td:before {
+    font-size: 12px;
+  }
+  .date-nav {
+    justify-content: space-between;
+    width: 100%;
+  }
+  .date-nav .button {
+    font-size: 13px;
+  }
+  .calendar-toolbar .segmented {
+    flex: 1;
+  }
+  .calendar-toolbar .button {
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+  .calendar-toolbar {
+    gap: 10px;
+  }
+  .calendar-grid.week,
+  .calendar-grid.month {
+    min-height: 0;
+  }
+  .week .calendar-day,
+  .month .calendar-day {
+    grid-template-columns: 48px minmax(0, 1fr);
+    gap: 10px;
+  }
+  .week .calendar-day-title,
+  .month .calendar-day-title {
+    margin: 0;
+    gap: 2px;
+  }
+  .training-main > strong,
+  .training-main .training-time,
+  .week .training-main > strong,
+  .week .training-main .training-time {
+    font-size: 14px;
+  }
+  .training-main {
+    padding: 12px;
+  }
+
+  .public-page .school-art {
+    display: none;
+  }
+  .public-page .school-hero {
+    padding: 36px 22px 22px;
+  }
+  .public-page > header .button {
+    font-size: 12px;
+  }
+  .public-section {
+    padding-block: 26px;
+  }
+  .auth-form .login-options {
+    font-size: 13px;
+  }
+  .auth-main {
+    min-height: 100dvh;
+    padding-bottom: 40px;
+  }
+  .auth-mobile-brand {
+    top: 30px;
+  }
+}
+@media (max-width: 420px) {
+  .quick-nav > a,
+  .quick-nav > button {
+    font-size: 11px;
+    letter-spacing: -0.3px;
+  }
+  .overview .page-heading > .button {
+    width: 100%;
+  }
+  .resource-page .heading-actions:not(:empty) {
+    width: 100%;
+  }
+  .calendar-toolbar .segmented button {
+    padding: 8px 6px;
+  }
+  .period-picker {
+    flex-wrap: wrap;
+  }
+  .period-picker .date-control {
+    width: 119px;
+  }
+  .period-picker label {
+    gap: 4px;
+  }
+}

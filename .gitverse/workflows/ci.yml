@@ -1,0 +1,54 @@
+name: Sektsiya checks
+on:
+  push:
+  pull_request:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: sektsiya_test
+          POSTGRES_USER: sektsiya
+          POSTGRES_PASSWORD: ci-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U sektsiya -d sektsiya_test"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      DATABASE_URL: postgresql+psycopg://sektsiya:ci-only-password@localhost:5432/sektsiya_test
+      TEST_DATABASE_URL: postgresql+psycopg://sektsiya:ci-only-password@localhost:5432/sektsiya_test
+      PUBLIC_URL: http://localhost:5173
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Backend dependencies and migration
+        run: |
+          pip install -r backend/requirements.lock.txt
+          cd backend
+          python -m alembic upgrade head
+          python -m pytest tests -q
+          python -m app.cli demo
+          python seed_e2e.py
+      - name: Frontend checks
+        run: |
+          cd frontend
+          npm ci
+          npm test
+          npm run build
+          npx playwright install --with-deps chromium
+      - name: Browser workflow
+        run: |
+          cd backend
+          python -m uvicorn app.main:app --host 127.0.0.1 --port 8100 > /tmp/sektsiya-api.log 2>&1 &
+          cd ../frontend
+          npm run dev > /tmp/sektsiya-web.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8100/api/ready && curl -fsS http://localhost:5173 && break; sleep 1; done
+          npm run test:e2e

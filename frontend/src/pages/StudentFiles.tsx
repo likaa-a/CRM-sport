@@ -1,0 +1,8 @@
+import { useState } from 'react';
+import { useMutation,useQueryClient } from '@tanstack/react-query';
+import { Upload,FileText,Download } from 'lucide-react';
+import { toast } from 'sonner';
+import { api,useList } from '../shared/api';
+import { day,type User } from '../shared/config';
+import { Button,Empty,QueryState } from '../shared/ui';
+export function StudentFiles({studentId,user}:{studentId:string;user:User}){const query=useList('files',{student_id:studentId});const [file,setFile]=useState<File|null>(null);const cache=useQueryClient();const mutation=useMutation({mutationFn:()=>{const body=new FormData();body.append('student_id',studentId);body.append('file',file!);return api('/files',{method:'POST',body})},onSuccess:()=>{cache.invalidateQueries();setFile(null);toast.success('Документ сохранён')},onError:(e:Error)=>toast.error(e.message)});return <div>{user.role==='ADMIN'&&<form className="file-upload" onSubmit={e=>{e.preventDefault();if(file)mutation.mutate()}}><label htmlFor="private-file">Документ PDF, PNG или JPEG · до 5 МБ</label><input id="private-file" type="file" accept="application/pdf,image/png,image/jpeg" onChange={e=>setFile(e.target.files?.[0]||null)}/><Button loading={mutation.isPending} disabled={!file} type="submit"><Upload size={17}/>Загрузить</Button></form>}<QueryState query={query}>{query.data?.items.length?query.data.items.map(f=><a className="file-row" href={`/api/v1/files/${f.id}`} key={f.id}><FileText size={20}/><div><strong>{f.name}</strong><span>{day(f.created_at)} · {Math.ceil(f.size/1024)} КБ</span></div><Download size={17}/></a>):<Empty title="Документов пока нет" description="Документы видны только сотрудникам с доступом и представителям ученика."/>}</QueryState></div>}
