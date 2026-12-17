@@ -85,6 +85,7 @@ def test_appeals_and_achievements(world):
     assert login(world,'PARENT').get(url).json()['result']=='Подтверждено'
     c=login(world,'COACH')
     assert c.get(API+'workday').json()['pending'][0]['id']==session['id']
+    assert 'price' not in c.get(API+'groups/'+group['id']).json()
     achievement=dict(name='Кубок',date='2025-01-01',student_id=child['id'])
     create(c,'achievements',**achievement)
     assert c.post(API+'achievements',json=dict(achievement,student_id=other['id'])).status_code==404
@@ -102,3 +103,43 @@ def test_resource_matrix(world,role):
         assert c.get(API+name).status_code==(200 if name in allowed else 403),name
     assert c.get(API+'students/'+world['foreign'].id).status_code==404
     assert c.get(API+'workday').status_code==(200 if role in ('ADMIN','COACH') else 403)
+
+
+@pytest.mark.parametrize("role",["COACH","PARENT","ACCOUNTANT"])
+def test_registry_write_boundaries(world,role):
+    from app.api.registry import EDITABLE
+    c, _, _, _, student, *_ = setup_school(world)
+    c=login(world,role)
+    for name in EDITABLE:
+        resource=API+name+'/'+student['id']
+        assert c.patch(resource,json={}).status_code==403, name
+        assert c.delete(resource).status_code==403, name
+    assert c.post(API+'students',json={'name':'Новый','birth_date':'2016-01-01'}).status_code==403
+    assert c.post(API+'users/'+world['users']['ADMIN'].id+'/toggle').status_code==403
+    if role!='ACCOUNTANT':
+        assert c.post(API+'payments',json={'student_id':student['id'],'amount':'100',
+                        'method':'cash','idempotency_key':'test-denied'}).status_code==403
+        assert c.get(API+'exports/payments').status_code==403
+    else:
+        assert 'medical_until' not in c.get(API+'students/'+student['id']).json()
+
+
+def test_workday_and_child_scope(world):
+    c,coach,hall,group,student,other,tariff=setup_school(world)
+    _,lesson=training(c,coach,hall,group)
+    today=c.get(API+'analytics').json()['today']
+    c.patch(API+'students/'+student['id'],json={'medical_until':today}).raise_for_status()
+    sub=create(c,'subscriptions',student_id=student['id'],type_id=tariff['id'],starts_on=today)
+    tasks=c.get(API+'workday').json()['tasks']
+    assert tasks['medical'][0]['id']==student['id']
+    assert tasks['pending'][0]['id']==lesson['id']
+    assert tasks['places'][0]['count']==1
+    assert tasks['debts'][0]['id']==sub['id']
+    assert c.get(API+'subscriptions/'+sub['id']).json()['debt']==c.get(API+'subscriptions?debt=1').json()['items'][0]['debt']
+    c=login(world,'PARENT')
+    assert c.get(API+'schedule?student_id='+student['id']).json()['total']==1
+    assert c.get(API+'schedule?student_id='+other['id']).status_code==404
+    for kind in ['absence','freeze','payment','transfer']:
+        item=create(c,'appeals',kind=kind,student_id=student['id'],user_id=world['users']['PARENT'].id,
+                    group_id=group['id'] if kind=='transfer' else None,requested_on=today,subject='Вопрос',body='Комментарий')
+        assert item['student_id']==student['id'] and item['kind']==kind

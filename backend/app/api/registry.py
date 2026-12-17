@@ -9,7 +9,7 @@ from app import models as m
 from app.core.db import get_db
 from app.core.security import current_user, require, hasher
 from app.schemas import Input, UserCreate
-from app.services.access import scoped, get, tenant_ref, serialize, audit
+from app.services.access import scoped, get, tenant_ref, serialize, audit, group_ids
 
 router=APIRouter(tags=['Справочники'])
 RESOURCES={
@@ -104,9 +104,11 @@ def visible(row,user):
     if user.role=='ACCOUNTANT' and isinstance(row,m.Student):
         for key in ('medical_issued','medical_until','address','gender','rank'):
             data.pop(key,None)
+    if user.role=='COACH' and isinstance(row,m.Group):
+        data.pop('price',None)
     if user.role=='COACH' and isinstance(row,m.Attendance):
         data.pop('subscription_id',None)
-    if user.role!='ADMIN' and isinstance(row,m.Payment):
+    if user.role!='ADMIN' and isinstance(row,(m.Payment,m.Refund)):
         data.pop('idempotency_key',None)
     return data
 
@@ -134,7 +136,11 @@ def filtered(db,user,model,request,q,sort,order):
                 UUID(value)
             except ValueError:
                 raise HTTPException(422,'Некорректный идентификатор фильтра')
-        if model is m.Subscription and key=='student_id':
+        if model is m.TrainingSession and key=='student_id':
+            get(db,user,m.Student,value)
+            query=query.where(model.group_id.in_(select(m.GroupStudent.group_id).where(
+                m.GroupStudent.student_id==value,m.GroupStudent.status=='active')))
+        elif model is m.Subscription and key=='student_id':
             query=query.where(or_(model.student_id==value,model.id.in_(select(m.SubscriptionMember.subscription_id).where(m.SubscriptionMember.student_id==value))))
         elif model is m.Refund and key=='method':
             query=query.where(model.payment_id.in_(select(m.Payment.id).where(m.Payment.method==value)))
@@ -164,44 +170,54 @@ def filtered(db,user,model,request,q,sort,order):
     return query.order_by(column.asc() if order=='asc' else column.desc(),model.id)
 
 
+def present(db,user,model,rows):
+    items=[visible(x,user) for x in rows]
+    if model is m.Student:
+        coach_groups=set(group_ids(db,user)) if user.role=='COACH' else None
+        from app.services.billing import today
+        on=today(db,user.organization_id)
+        for row,item in zip(rows,items):
+            groups=db.scalars(select(m.Group).join(m.GroupStudent,m.GroupStudent.group_id==m.Group.id).where(m.GroupStudent.student_id==row.id,m.GroupStudent.status=='active')).all()
+            parents=db.scalars(select(m.Parent).join(m.ParentStudent,m.ParentStudent.parent_id==m.Parent.id).where(m.ParentStudent.student_id==row.id)).all()
+            item['age']=on.year-row.birth_date.year-((on.month,on.day)<(row.birth_date.month,row.birth_date.day))
+            if user.role=='PARENT':
+                parents=[p for p in parents if p.user_id==user.id]
+            if coach_groups is not None:
+                groups=[g for g in groups if g.id in coach_groups]
+            item['group_names']=', '.join(g.name for g in groups)
+            item['coach_names']=', '.join(db.get(m.Coach,g.coach_id).name for g in groups if g.coach_id)
+            item['parent_names']=', '.join(p.name for p in parents)
+            item['parent_phone']=', '.join(p.phone for p in parents)
+    if model is m.Coach:
+        from datetime import timedelta
+        for row,item in zip(rows,items):
+            gids=list(db.scalars(select(m.Group.id).where(m.Group.coach_id==row.id)))
+            item['group_count']=len(gids)
+            item['student_count']=db.scalar(select(func.count(func.distinct(m.GroupStudent.student_id))).where(m.GroupStudent.group_id.in_(gids),m.GroupStudent.status=='active'))
+            sessions=db.scalars(select(m.TrainingSession).where(m.TrainingSession.coach_id==row.id,m.TrainingSession.starts_at>=m.now(),m.TrainingSession.starts_at<m.now()+timedelta(days=7),m.TrainingSession.status!='cancelled')).all()
+            item['workload']=round(sum((x.ends_at-x.starts_at).total_seconds()/3600 for x in sessions),1)
+    if model is m.Group:
+        for item in items:
+            item['student_count']=db.scalar(select(func.count()).select_from(m.GroupStudent).where(m.GroupStudent.group_id==item['id'],m.GroupStudent.status=='active'))
+            item['free_places']=max(0,item['capacity']-item['student_count'])
+    if model is m.Subscription:
+        from app.services.billing import subscription_status, debt
+        for row,item in zip(rows,items):
+            item['effective_status']=subscription_status(db,row)
+            item['debt']=str(debt(db,row))
+    return items
+
+
 def register(resource,model):
     def listing(request: Request,q: str='',page: int=Query(1,ge=1),page_size: int=Query(20,ge=1,le=200),sort: str='created_at',order: str='desc',user=Depends(current_user),db: Session=Depends(get_db, scope='function')):
         query=filtered(db,user,model,request,q,sort,order)
         total=db.scalar(select(func.count()).select_from(query.subquery()))
         rows=db.scalars(query.offset((page-1)*page_size).limit(page_size)).all()
-        items=[visible(x,user) for x in rows]
-        if model is m.Student:
-            from app.services.billing import today
-            on=today(db,user.organization_id)
-            for row,item in zip(rows,items):
-                groups=db.scalars(select(m.Group).join(m.GroupStudent,m.GroupStudent.group_id==m.Group.id).where(m.GroupStudent.student_id==row.id,m.GroupStudent.status=='active')).all()
-                parents=db.scalars(select(m.Parent).join(m.ParentStudent,m.ParentStudent.parent_id==m.Parent.id).where(m.ParentStudent.student_id==row.id)).all()
-                item['age']=on.year-row.birth_date.year-((on.month,on.day)<(row.birth_date.month,row.birth_date.day))
-                item['group_names']=', '.join(g.name for g in groups)
-                item['coach_names']=', '.join(db.get(m.Coach,g.coach_id).name for g in groups if g.coach_id)
-                item['parent_names']=', '.join(p.name for p in parents)
-                item['parent_phone']=', '.join(p.phone for p in parents)
-        if model is m.Coach:
-            from datetime import timedelta
-            for row,item in zip(rows,items):
-                gids=list(db.scalars(select(m.Group.id).where(m.Group.coach_id==row.id)))
-                item['group_count']=len(gids)
-                item['student_count']=db.scalar(select(func.count(func.distinct(m.GroupStudent.student_id))).where(m.GroupStudent.group_id.in_(gids),m.GroupStudent.status=='active'))
-                sessions=db.scalars(select(m.TrainingSession).where(m.TrainingSession.coach_id==row.id,m.TrainingSession.starts_at>=m.now(),m.TrainingSession.starts_at<m.now()+timedelta(days=7),m.TrainingSession.status!='cancelled')).all()
-                item['workload']=round(sum((x.ends_at-x.starts_at).total_seconds()/3600 for x in sessions),1)
-        if model is m.Group:
-            for item in items:
-                item['student_count']=db.scalar(select(func.count()).select_from(m.GroupStudent).where(m.GroupStudent.group_id==item['id'],m.GroupStudent.status=='active'))
-                item['free_places']=max(0,item['capacity']-item['student_count'])
-        if model is m.Subscription:
-            from app.services.billing import subscription_status, debt
-            for row,item in zip(rows,items):
-                item['effective_status']=subscription_status(db,row)
-                item['debt']=str(debt(db,row))
+        items=present(db,user,model,rows)
         return {'items':items,'total':total,'page':page,'page_size':page_size}
     router.add_api_route('/'+resource,listing,methods=['GET'],name='list_'+resource)
     def detail(id: str,user=Depends(current_user),db: Session=Depends(get_db, scope='function')):
-        return visible(get(db,user,model,id),user)
+        return present(db,user,model,[get(db,user,model,id)])[0]
     router.add_api_route('/'+resource+'/{id}',detail,methods=['GET'],name='get_'+resource)
     if resource not in EDITABLE:
         return

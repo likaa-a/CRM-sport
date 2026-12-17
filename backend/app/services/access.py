@@ -42,7 +42,9 @@ def scoped(db,user,model):
     if model is m.Student:
         q=q.where(model.id.in_(ids))
     elif model is m.Attendance:
-        q=q.where(model.student_id.in_(ids),model.session_id.in_(scoped(db,user,m.TrainingSession).with_only_columns(m.TrainingSession.id)))
+        q=q.where(model.student_id.in_(ids))
+        if user.role=='COACH':
+            q=q.where(model.session_id.in_(scoped(db,user,m.TrainingSession).with_only_columns(m.TrainingSession.id)))
     elif model is m.GroupStudent:
         q=q.where(model.student_id.in_(ids))
         if user.role=='COACH':
