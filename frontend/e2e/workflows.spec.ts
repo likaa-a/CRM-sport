@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
-const access = JSON.parse(readFileSync('../.local/e2e-access.json', 'utf8'));
+const access = JSON.parse(readFileSync(process.env.CRM_E2E_FILE || '../.local/e2e-access.json', 'utf8'));
 
 async function login(page: Page, role: string) {
   await page.goto('/login');

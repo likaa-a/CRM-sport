@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-const demo = JSON.parse(readFileSync('../.local/demo-access.json', 'utf8'));
+const demo = JSON.parse(readFileSync(process.env.CRM_DEMO_FILE || '../.local/demo-access.json', 'utf8'));
 
 test('Поиск, фильтры, быстрые действия и мобильное меню', async ({ page }) => {
   await page.goto('/login');
