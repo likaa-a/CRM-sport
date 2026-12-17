@@ -112,7 +112,8 @@ def test_attendance_debits_once_and_reverses(world):
 
 def test_subscription_freeze_renew_boundaries(world):
     c,coach,hall,group,student,other,tariff=setup_school(world)
-    today=date.today()
+    from zoneinfo import ZoneInfo
+    today=m.now().astimezone(ZoneInfo(world['org'].timezone)).date()
     sub=create(c,'subscriptions',student_id=student['id'],type_id=tariff['id'],starts_on=today.isoformat())
     assert c.post('/api/v1/subscriptions',json={'student_id':student['id'],'type_id':tariff['id'],'starts_on':today.isoformat()}).status_code==409
     payload={'starts_on':today.isoformat(),'ends_on':(today+timedelta(days=2)).isoformat()}

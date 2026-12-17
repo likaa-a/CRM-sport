@@ -31,7 +31,8 @@ ENUMS={
  ('subscription-types','kind'):{'visits','unlimited','family','individual'},
  ('news','audience'):{'all','public','parent','coach','accountant','admin'},
  ('competitions','status'):{'planned','completed','cancelled'},
- ('participants','status'):{'requested','approved','rejected'},('appeals','status'):{'new','closed'},
+ ('participants','status'):{'requested','approved','rejected'},('appeals','status'):{'new','processing','closed','rejected'},
+ ('appeals','kind'):{'message','enroll','absence','transfer','freeze','payment'},
  ('students','gender'):{'unspecified','female','male'}
 }
 
@@ -98,51 +99,77 @@ def validate(db,user,resource,model,values,row=None):
     if model is m.SubscriptionType and merged.get('kind')=='visits' and not merged.get('visits'):
         raise HTTPException(422,'Укажите количество занятий')
 
+def visible(row,user):
+    data=serialize(row)
+    if user.role=='ACCOUNTANT' and isinstance(row,m.Student):
+        for key in ('medical_issued','medical_until','address','gender','rank'):
+            data.pop(key,None)
+    if user.role=='COACH' and isinstance(row,m.Attendance):
+        data.pop('subscription_id',None)
+    if user.role!='ADMIN' and isinstance(row,m.Payment):
+        data.pop('idempotency_key',None)
+    return data
+
+
+def filtered(db,user,model,request,q,sort,order):
+    query=scoped(db,user,model)
+    if q:
+        search=[getattr(model,k).ilike('%'+q+'%') for k in ('name','title','parent_name','child_name','phone','email','subject') if hasattr(model,k)]
+        if model is m.Student:
+            search.append(model.id.in_(select(m.ParentStudent.student_id).join(m.Parent,m.Parent.id==m.ParentStudent.parent_id).where(m.Parent.phone.ilike('%'+q+'%'),m.Parent.organization_id==user.organization_id)))
+        if hasattr(model,'student_id'):
+            search.append(model.student_id.in_(select(m.Student.id).where(m.Student.organization_id==user.organization_id,m.Student.name.ilike('%'+q+'%'))))
+        if model is m.Refund:
+            search.extend([model.reason.ilike('%'+q+'%'), model.payment_id.in_(
+                select(m.Payment.id).join(m.Student,m.Student.id==m.Payment.student_id).where(m.Student.name.ilike('%'+q+'%')))])
+        if search:
+            query=query.where(or_(*search))
+    for key in ('status','student_id','group_id','coach_id','hall_id','direction_id','session_id','subscription_id','competition_id','application_id','entity_id','method'):
+        value=request.query_params.get(key)
+        if not value:
+            continue
+        if key.endswith('_id'):
+            from uuid import UUID
+            try:
+                UUID(value)
+            except ValueError:
+                raise HTTPException(422,'Некорректный идентификатор фильтра')
+        if model is m.Subscription and key=='student_id':
+            query=query.where(or_(model.student_id==value,model.id.in_(select(m.SubscriptionMember.subscription_id).where(m.SubscriptionMember.student_id==value))))
+        elif model is m.Refund and key=='method':
+            query=query.where(model.payment_id.in_(select(m.Payment.id).where(m.Payment.method==value)))
+        elif hasattr(model,key):
+            query=query.where(getattr(model,key)==value)
+        elif model is m.Student and key in {'group_id','coach_id'}:
+            sub=select(m.GroupStudent.student_id).where(m.GroupStudent.status=='active')
+            sub=sub.where(m.GroupStudent.group_id==value) if key=='group_id' else sub.join(m.Group,m.Group.id==m.GroupStudent.group_id).where(m.Group.coach_id==value)
+            query=query.where(model.id.in_(sub))
+    if model in {m.TrainingSession,m.Payment,m.Refund}:
+        from datetime import datetime
+        date_column=model.starts_at if model is m.TrainingSession else model.created_at
+        try:
+            if request.query_params.get('from'):
+                query=query.where(date_column>=datetime.fromisoformat(request.query_params['from']))
+            if request.query_params.get('to'):
+                query=query.where(date_column<datetime.fromisoformat(request.query_params['to']))
+        except ValueError:
+            raise HTTPException(422,'Неверный формат даты')
+    column=getattr(model,sort,None)
+    if sort not in {c.key for c in inspect(model).columns} or sort in {'password_hash'}:
+        raise HTTPException(422,'Недопустимое поле сортировки')
+    if model is m.Subscription and request.query_params.get('debt')=='1':
+        from app.services.billing import debt
+        outstanding=[sub.id for sub in db.scalars(query) if debt(db,sub)>0]
+        query=query.where(model.id.in_(outstanding))
+    return query.order_by(column.asc() if order=='asc' else column.desc(),model.id)
+
+
 def register(resource,model):
     def listing(request: Request,q: str='',page: int=Query(1,ge=1),page_size: int=Query(20,ge=1,le=200),sort: str='created_at',order: str='desc',user=Depends(current_user),db: Session=Depends(get_db, scope='function')):
-        query=scoped(db,user,model)
-        if q:
-            search=[getattr(model,k).ilike('%'+q+'%') for k in ('name','title','parent_name','child_name','phone','email','subject') if hasattr(model,k)]
-            if model is m.Student:
-                search.append(model.id.in_(select(m.ParentStudent.student_id).join(m.Parent,m.Parent.id==m.ParentStudent.parent_id).where(m.Parent.phone.ilike('%'+q+'%'),m.Parent.organization_id==user.organization_id)))
-            if hasattr(model,'student_id'):
-                search.append(model.student_id.in_(select(m.Student.id).where(m.Student.organization_id==user.organization_id,m.Student.name.ilike('%'+q+'%'))))
-            if search:
-                query=query.where(or_(*search))
-        for key in ('status','student_id','group_id','coach_id','hall_id','direction_id','session_id','subscription_id','competition_id','application_id','entity_id','method'):
-            value=request.query_params.get(key)
-            if not value:
-                continue
-            if key.endswith('_id'):
-                from uuid import UUID
-                try:
-                    UUID(value)
-                except ValueError:
-                    raise HTTPException(422,'Некорректный идентификатор фильтра')
-            if model is m.Subscription and key=='student_id':
-                query=query.where(or_(model.student_id==value,model.id.in_(select(m.SubscriptionMember.subscription_id).where(m.SubscriptionMember.student_id==value))))
-            elif hasattr(model,key):
-                query=query.where(getattr(model,key)==value)
-            elif model is m.Student and key in {'group_id','coach_id'}:
-                sub=select(m.GroupStudent.student_id).where(m.GroupStudent.status=='active')
-                sub=sub.where(m.GroupStudent.group_id==value) if key=='group_id' else sub.join(m.Group,m.Group.id==m.GroupStudent.group_id).where(m.Group.coach_id==value)
-                query=query.where(model.id.in_(sub))
-        if model in {m.TrainingSession,m.Payment,m.Refund}:
-            from datetime import datetime
-            date_column=model.starts_at if model is m.TrainingSession else model.created_at
-            try:
-                if request.query_params.get('from'):
-                    query=query.where(date_column>=datetime.fromisoformat(request.query_params['from']))
-                if request.query_params.get('to'):
-                    query=query.where(date_column<datetime.fromisoformat(request.query_params['to']))
-            except ValueError:
-                raise HTTPException(422,'Неверный формат даты')
+        query=filtered(db,user,model,request,q,sort,order)
         total=db.scalar(select(func.count()).select_from(query.subquery()))
-        column=getattr(model,sort,None)
-        if sort not in {c.key for c in inspect(model).columns} or sort in {'password_hash'}:
-            raise HTTPException(422,'Недопустимое поле сортировки')
-        rows=db.scalars(query.order_by(column.asc() if order=='asc' else column.desc(),model.id).offset((page-1)*page_size).limit(page_size)).all()
-        items=[serialize(x) for x in rows]
+        rows=db.scalars(query.offset((page-1)*page_size).limit(page_size)).all()
+        items=[visible(x,user) for x in rows]
         if model is m.Student:
             from app.services.billing import today
             on=today(db,user.organization_id)
@@ -174,20 +201,36 @@ def register(resource,model):
         return {'items':items,'total':total,'page':page,'page_size':page_size}
     router.add_api_route('/'+resource,listing,methods=['GET'],name='list_'+resource)
     def detail(id: str,user=Depends(current_user),db: Session=Depends(get_db, scope='function')):
-        return serialize(get(db,user,model,id))
+        return visible(get(db,user,model,id),user)
     router.add_api_route('/'+resource+'/{id}',detail,methods=['GET'],name='get_'+resource)
     if resource not in EDITABLE:
         return
     schema=input_schema(resource,model)
     update_schema=input_schema(resource,model,True)
     def create(data,user=Depends(current_user),db: Session=Depends(get_db, scope='function')):
-        if resource in {'participants','appeals'}:
+        if resource=='achievements':
+            require(user,'ADMIN','COACH')
+            get(db,user,m.Student,data.student_id)
+        elif resource in {'participants','appeals'}:
             require(user,'ADMIN','PARENT')
         else:
             require(user,'ADMIN')
         values=data.model_dump(exclude_unset=True)
         if model is m.Appeal:
-            values['user_id']=user.id
+            values.update(user_id=user.id,status='new',result='')
+            kind=values.get('kind','message')
+            if kind!='message' and not values.get('student_id'):
+                raise HTTPException(422,'Выберите ребёнка')
+            if values.get('student_id'):
+                get(db,user,m.Student,values['student_id'])
+            if kind in {'absence','freeze'} and not values.get('requested_on'):
+                raise HTTPException(422,'Выберите дату')
+            if kind in {'enroll','transfer'}:
+                group=tenant_ref(db,user,m.Group,values.get('group_id'))
+                if not group or group.status!='active':
+                    raise HTTPException(422,'Выберите действующую группу')
+            elif values.get('group_id'):
+                raise HTTPException(422,'Для этого обращения группа не нужна')
         if model is m.CompetitionParticipant and user.role=='PARENT':
             values['status']='requested'
             values['result']=''
@@ -203,6 +246,13 @@ def register(resource,model):
         require(user,'ADMIN')
         row=get(db,user,model,id)
         values=data.model_dump(exclude_unset=True)
+        if model is m.Appeal:
+            if set(values)-{'status','result'}:
+                raise HTTPException(422,'Изменить можно только статус и ответ')
+            if values.get('status',row.status) in ('closed','rejected') and not (values.get('result',row.result) or '').strip():
+                raise HTTPException(422,'Укажите результат рассмотрения')
+            db.add(m.Notification(organization_id=user.organization_id,user_id=row.user_id,
+                                  title='Ответ школы',body=values.get('result') or 'Обращение принято в работу'))
         validate(db,user,resource,model,values,row)
         for key,value in values.items():
             setattr(row,key,value)
@@ -214,6 +264,8 @@ def register(resource,model):
     def remove(id: str,user=Depends(current_user),db: Session=Depends(get_db, scope='function')):
         require(user,'ADMIN')
         row=get(db,user,model,id)
+        if model is m.Appeal:
+            raise HTTPException(409,'Завершите рассмотрение обращения')
         db.delete(row)
         db.flush()
         audit(db,user,'delete',resource,id)

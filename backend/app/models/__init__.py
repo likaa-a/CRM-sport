@@ -234,7 +234,8 @@ class Refund(Tenant, Base):
     payment_id: Mapped[str] = mapped_column(ForeignKey('payments.id'))
     amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     reason: Mapped[str]
-    __table_args__ = (CheckConstraint('amount > 0'),)
+    idempotency_key: Mapped[str | None] = mapped_column(String(100))
+    __table_args__ = (CheckConstraint('amount > 0'), UniqueConstraint('organization_id','idempotency_key',name='uq_refund_request'))
 
 
 class Application(Tenant, Base):
@@ -333,6 +334,11 @@ class AuditLog(Tenant, Base):
 class Appeal(Tenant, Base):
     __tablename__ = 'appeals'
     user_id: Mapped[str] = mapped_column(ForeignKey('users.id'))
+    kind: Mapped[str] = mapped_column(String(30), default='message')
+    result: Mapped[str] = mapped_column(Text, default='')
+    student_id: Mapped[str | None] = mapped_column(ForeignKey('students.id'))
+    group_id: Mapped[str | None] = mapped_column(ForeignKey('groups.id'))
+    requested_on: Mapped[date | None] = mapped_column(Date)
     subject: Mapped[str]
     body: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(default='new')

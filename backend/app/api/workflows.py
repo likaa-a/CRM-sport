@@ -1,3 +1,4 @@
+from typing import Literal
 from datetime import timedelta, date
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select, func
@@ -32,21 +33,11 @@ def create_schedule(data: s.ScheduleInput,user=Depends(current_user),db: Session
     return [serialize(x) for x in scheduling.schedule(db,user,data)]
 
 @router.patch('/schedule/{id}')
-def change_schedule(id: str,data: s.ScheduleInput,user=Depends(current_user),db: Session=Depends(get_db, scope='function')):
+def change_schedule(id: str,data: s.ScheduleInput,scope: Literal['one','future','all']='one',
+                    user=Depends(current_user),db: Session=Depends(get_db, scope='function')):
     require(user,'ADMIN')
-    row=get(db,user,m.TrainingSession,id)
-    if db.scalar(select(m.Attendance.id).where(m.Attendance.session_id==id)):
-        raise HTTPException(409,'Занятие с отметками посещаемости нельзя переносить')
-    values=data.model_dump(exclude={'repeat_weeks'})
-    scheduling.check_conflict(db,user,values,id)
-    previous={'starts_at':row.starts_at.isoformat(),'ends_at':row.ends_at.isoformat(),'coach_id':row.coach_id,'hall_id':row.hall_id,'group_id':row.group_id}
-    old_group=row.group_id
-    for key,value in values.items():
-        setattr(row,key,value)
-    audit(db,user,'reschedule','schedule',id,{'previous':previous,'new':{k:str(v) for k,v in values.items()}})
-    for gid in {old_group,row.group_id}:
-        scheduling.notify_group(db,user,gid,'Расписание изменено','Проверьте дату, время и тренера ближайшего занятия в расписании.')
-    return serialize(row)
+    return serialize(scheduling.reschedule(db,user,id,data,scope))
+
 
 @router.post('/schedule/{id}/cancel')
 def cancel_schedule(id: str,user=Depends(current_user),db: Session=Depends(get_db, scope='function')):
@@ -139,6 +130,25 @@ def update_application(id: str,data: s.ApplicationUpdate,user=Depends(current_us
     audit(db,user,'status','applications',id,{'status':data.status})
     return serialize(row)
 
+def parent_matches(db,user,row):
+    def phone(value):
+        digits=''.join(c for c in (value or '') if c.isdigit())
+        if len(digits)==11 and digits[0] in '78':
+            return digits[1:]
+        return digits
+    mail=(row.email or '').strip().casefold()
+    number=phone(row.phone)
+    return [p for p in db.scalars(select(m.Parent).where(m.Parent.organization_id==user.organization_id))
+            if (number and number==phone(p.phone)) or (mail and mail==(p.email or '').strip().casefold())]
+
+
+@router.get('/applications/{id}/parent-matches')
+def matches(id: str,user=Depends(current_user),db: Session=Depends(get_db, scope='function')):
+    require(user,'ADMIN')
+    return [{'id':p.id,'name':p.name,'phone':p.phone,'email':p.email}
+            for p in parent_matches(db,user,get(db,user,m.Application,id))]
+
+
 @router.post('/applications/{id}/convert')
 def convert(id: str,data: s.ConvertApplication,user=Depends(current_user),db: Session=Depends(get_db, scope='function')):
     require(user,'ADMIN')
@@ -148,16 +158,25 @@ def convert(id: str,data: s.ConvertApplication,user=Depends(current_user),db: Se
     if data.birth_date>date.today():
         raise HTTPException(422,'Дата рождения не может быть в будущем')
     student=m.Student(organization_id=user.organization_id,name=row.child_name,birth_date=data.birth_date,phone=row.phone)
-    parent=m.Parent(organization_id=user.organization_id,name=row.parent_name,phone=row.phone,email=row.email)
-    db.add_all([student,parent])
+    candidates={p.id:p for p in parent_matches(db,user,row)}
+    if data.parent_id:
+        if data.parent_id not in candidates or data.create_new_parent:
+            raise HTTPException(409,'Проверьте совпадение контактов и выберите родителя заново')
+        parent=candidates[data.parent_id]
+    else:
+        if candidates and not data.create_new_parent:
+            raise HTTPException(409,'Найдены похожие контакты. Подтвердите выбор родителя')
+        parent=m.Parent(organization_id=user.organization_id,name=row.parent_name,phone=row.phone,email=row.email)
+        db.add(parent)
+    db.add(student)
     db.flush()
     db.add(m.ParentStudent(organization_id=user.organization_id,parent_id=parent.id,student_id=student.id))
     if row.group_id:
         scheduling.enroll(db,user,row.group_id,s.Enrollment(student_id=student.id))
     row.student_id=student.id
     row.status='enrolled'
-    db.add(m.ApplicationHistory(organization_id=user.organization_id,application_id=id,status='enrolled',comment='Созданы карточки ученика и родителя'))
-    audit(db,user,'convert','applications',id,{'student_id':student.id})
+    db.add(m.ApplicationHistory(organization_id=user.organization_id,application_id=id,status='enrolled',comment='Ученик связан с выбранным родителем' if data.parent_id else 'Созданы карточки ученика и родителя'))
+    audit(db,user,'convert','applications',id,{'student_id':student.id,'parent_id':parent.id})
     return serialize(student)
 
 

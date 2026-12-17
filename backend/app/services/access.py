@@ -41,6 +41,16 @@ def scoped(db,user,model):
     gids=group_ids(db,user)
     if model is m.Student:
         q=q.where(model.id.in_(ids))
+    elif model is m.Attendance:
+        q=q.where(model.student_id.in_(ids),model.session_id.in_(scoped(db,user,m.TrainingSession).with_only_columns(m.TrainingSession.id)))
+    elif model is m.GroupStudent:
+        q=q.where(model.student_id.in_(ids))
+        if user.role=='COACH':
+            q=q.where(model.group_id.in_(gids))
+    elif model is m.ParentStudent and user.role=='PARENT':
+        q=q.where(model.student_id.in_(ids),model.parent_id.in_(select(m.Parent.id).where(m.Parent.user_id==user.id)))
+    elif model is m.Parent and user.role=='PARENT':
+        q=q.where(model.user_id==user.id)
     elif model is m.Parent:
         q=q.where(model.id.in_(select(m.ParentStudent.parent_id).where(m.ParentStudent.student_id.in_(ids))))
     elif model is m.Group:

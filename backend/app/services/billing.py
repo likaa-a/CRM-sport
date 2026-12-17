@@ -106,7 +106,7 @@ def attendance(db,user,session_id,data):
 def pay(db,user,data):
     existing=db.scalar(select(m.Payment).where(m.Payment.organization_id==user.organization_id,m.Payment.idempotency_key==data.idempotency_key))
     if existing:
-        if existing.amount!=data.amount or existing.student_id!=data.student_id or existing.subscription_id!=data.subscription_id or existing.method!=data.method:
+        if existing.amount!=data.amount or existing.student_id!=data.student_id or existing.subscription_id!=data.subscription_id or existing.method!=data.method or existing.comment!=data.comment:
             raise HTTPException(409,'Ключ повторного запроса уже использован для другой операции')
         return existing
     get(db,user,m.Student,data.student_id)
@@ -124,6 +124,13 @@ def pay(db,user,data):
 
 def refund(db,user,id,data):
     payment=get(db,user,m.Payment,id)
+    if data.idempotency_key:
+        existing=db.scalar(select(m.Refund).where(m.Refund.organization_id==user.organization_id,
+                                                m.Refund.idempotency_key==data.idempotency_key))
+        if existing:
+            if (existing.payment_id, existing.amount, existing.reason)!=(id,data.amount,data.reason):
+                raise HTTPException(409,'Запрос возврата уже использован с другими данными')
+            return existing
     total=db.scalar(select(func.coalesce(func.sum(m.Refund.amount),0)).where(m.Refund.payment_id==id))
     if total+data.amount>payment.amount:
         raise HTTPException(409,'Возврат превышает остаток платежа')
